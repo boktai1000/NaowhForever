@@ -1,7 +1,7 @@
 -- Run with Lua 5.1 from the repository root: Quest Reward Sell Price (NaowhForever_QoL/Loot/QuestSellPrice.lua).
 -- A quest reward's tooltip, in the quest log or at the quest giver, gets the game's Sell Price line: the item's
 -- sell price times the reward's count. Other item tooltips, items without a price, shopping tooltips and tooltips
--- that already have the line get nothing. Off by default, it hooks no tooltip until it is switched on.
+-- whose own Sell Price line has a price get nothing; a line without a price, which the game draws as nothing, does not count. Off by default, it hooks no tooltip until it is switched on.
 local Load = dofile("Tools/regression/load_files.lua")
 
 local checks = 0
@@ -117,8 +117,13 @@ check("nor an item with no sell price", #Hover("GetQuestLogItem", { "reward", 1 
 check("nor an item not loaded yet", #Hover("GetQuestLogItem", { "reward", 1 }, Item(999)) == 0)
 check("nor a secret ID", #Hover("GetQuestLogItem", { "reward", 1 }, Item(secret)) == 0)
 check("nor a shopping tooltip", #Hover("GetQuestLogItem", { "reward", 1 }, Item(SWORD), true) == 0)
-check("nor one that already has the game's line",
-    #Hover("GetQuestLogItem", { "reward", 1 }, Item(SWORD, { { type = 1 }, { type = SELL_LINE } })) == 0)
+check("nor one whose own Sell Price line has a price, which the game shows",
+    #Hover("GetQuestLogItem", { "reward", 1 }, Item(SWORD, { { type = 1 }, { type = SELL_LINE, price = 1234 } })) == 0)
+check("nor one whose Sell Price line has a secret price",
+    #Hover("GetQuestLogItem", { "reward", 1 }, Item(SWORD, { { type = SELL_LINE, price = secret } })) == 0)
+got = Hover("GetQuestItem", { "choice", 1 }, Item(SWORD, { { type = 1 }, { type = SELL_LINE } }))
+check("a Sell Price line without a price, as Forever sends on quest rewards, still gets the price",
+    #got == 1 and got[1].cost == 1234)
 
 settings.questSellPrice = false
 setHook("questSellPrice")

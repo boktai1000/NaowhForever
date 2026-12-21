@@ -27,9 +27,12 @@ local function RewardCount(info)
     return select(NUM_ITEMS, GetQuestLogRewardInfo(args[2], args[3]))
 end
 
-local function HasSellLine(data)
+local function GameShowsPrice(data)
     for _, line in ipairs(data.lines) do
-        if line.type == SELL_LINE then return true end
+        if line.type == SELL_LINE then
+            local price = line.price
+            if (issecretvalue and issecretvalue(price)) or price ~= nil then return true end
+        end
     end
     return false
 end
@@ -40,7 +43,7 @@ local function OnItemTooltip(tooltip, data)
     local getter = info and info.getterName
     if getter ~= LOG_GETTER and getter ~= GIVER_GETTER then return end
     local id = data and data.id
-    if not id or (issecretvalue and issecretvalue(id)) or HasSellLine(data) then return end
+    if not id or (issecretvalue and issecretvalue(id)) or GameShowsPrice(data) then return end
     local price = select(SELL_PRICE, GetItemInfo(id))
     if not price or price <= 0 then return end
     GameTooltip_OnTooltipAddMoney(tooltip, price * math.max(RewardCount(info) or 1, 1))

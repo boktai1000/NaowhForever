@@ -2179,8 +2179,10 @@ NaowhForever_QoL/
   giver) come without the Sell Price line a bag item's tooltip has. The line is added from `C_Item.GetItemInfo`'s
   sell price times the reward's count, through the game's own `GameTooltip_OnTooltipAddMoney`, so it reads like
   the bag tooltip's.
-- It is left out when the tooltip already has a Sell Price line, so a server fix never shows it twice, and on
-  items with no sell price.
+- It is left out when the tooltip's own Sell Price line carries a price, which the game then shows, so it never
+  shows twice, and on items with no sell price. The game draws that line only when it has a price
+  (`TooltipDataRules.SellPrice`), and Forever's quest reward tooltips send it without one, so a line alone does not
+  count.
 - The tooltip post-call is added the first time the switch is on and returns at once while it is off: a post-call
   cannot be taken back.
 
