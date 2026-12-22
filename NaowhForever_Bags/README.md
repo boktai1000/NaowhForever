@@ -175,3 +175,5 @@ NaowhForever_Bags/
   get `padSecure` too and a global name, so A picks up and X takes to your bags as real presses.
 - Search and categories read each slot's facts once and keep them until the slot's item or count changes
   (`Rules/Items.lua`), using `Shared.Search` for the language.
+- `GET_ITEM_INFO_RECEIVED` comes for every item any window or addon asks about, a stream of them while you
+  browse the auction house. Only one a bag slot was drawn without (`Items.Waiting`) redraws the open window.

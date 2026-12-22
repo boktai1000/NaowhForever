@@ -275,6 +275,8 @@ local function OnEvent(_, event, bag, slot)
     elseif event == "BAG_UPDATE_DELAYED" then
         RedrawSoon()
     elseif event == "GET_ITEM_INFO_RECEIVED" then
+        local item, success = bag, slot
+        if not (success and B.Items.Waiting(item)) then return end
         if S.Get("categories") then Refresh() elseif Still() then RedrawAll() end
     else
         if event == "EQUIPMENT_SETS_CHANGED" then B.Items.SetsChanged() end
