@@ -175,7 +175,7 @@ local function NowLook(slot, row, key)
     local change = Change(slot, row)
     local edge = (change == "cleared" and RED_RGB) or (change == "swapped" and T.accent) or nil
     local line = (change == "cleared" and TEXT.CLEARED_TIP) or (change == "swapped" and TEXT.SWAPPED_TIP) or nil
-    return { texture = GetActionTexture(slot), key = key, edge = edge, alpha = change and 1 or SameAlpha(),
+    return { texture = C_ActionBar.GetActionTexture(slot), key = key, edge = edge, alpha = change and 1 or SameAlpha(),
         tip = ActionTip(slot, line) }
 end
 
@@ -191,12 +191,12 @@ local function AfterLook(slot, row, key)
     local entry, state = row.entry, row.state
     local change = Change(slot, row)
     if state == "skip" then
-        return { texture = GetActionTexture(slot), key = key, alpha = OUT_ALPHA, grey = true,
+        return { texture = C_ActionBar.GetActionTexture(slot), key = key, alpha = OUT_ALPHA, grey = true,
             tip = ActionTip(slot, TEXT.NOT_IN_SET) }
     end
     if state == "clear" then
         if not change then return { key = key } end
-        return { texture = GetActionTexture(slot), key = key, alpha = OUT_ALPHA, grey = true, mark = true, edge = RED_RGB,
+        return { texture = C_ActionBar.GetActionTexture(slot), key = key, alpha = OUT_ALPHA, grey = true, mark = true, edge = RED_RGB,
             tip = ActionTip(slot, TEXT.CLEARED_TIP) }
     end
     if state == "later" then return LaterLook(entry, row, key) end

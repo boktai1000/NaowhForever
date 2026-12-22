@@ -363,7 +363,7 @@ local function fixture(settings, noMacros, class)
         GetBindingKey = function(command) return s.bindings[command] end,
         GetBindingText = function(key, short) return short and ('*' .. key) or key end,
         GetMacroInfo = function(index) return s.macros[index] end,
-        GetActionText = function(slot) return s.actionText[slot] end,
+        C_ActionBar = { GetActionText = function(slot) return s.actionText[slot] end },
         GetMacroBody = function(name) return s.macroBodies[name] end,
         GetCursorInfo = function() if s.cursor then return s.cursor[1], s.cursor[2] end end,
         ClearCursor = function() s.cursor = nil end,

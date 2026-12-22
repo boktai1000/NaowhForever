@@ -63,7 +63,7 @@ local function ActionName(slot)
         local spell = GetMacroSpell(id)
         if Readable(spell) then return C_Spell.GetSpellName(spell) end
     end
-    local text = GetActionText(slot)
+    local text = C_ActionBar.GetActionText(slot)
     if Readable(text) then return text end
 end
 
@@ -160,7 +160,7 @@ end
 local function Show(slot)
     local cooldown = C_ActionBar.GetActionCooldown(slot)
     if not (cooldown and cooldown.isActive) or cooldown.isOnGCD then return end
-    local texture = GetActionTexture(slot)
+    local texture = C_ActionBar.GetActionTexture(slot)
     if not texture then return end
     local duration = C_ActionBar.GetActionCooldownDuration(slot, true)
     if not duration then return end

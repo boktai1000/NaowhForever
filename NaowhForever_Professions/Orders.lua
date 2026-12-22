@@ -59,8 +59,7 @@ local function Pick(lines)
 end
 
 local function Send(message, channel, who)
-    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    send(message, channel, nil, who)
+    C_ChatInfo.SendChatMessage(message, channel, nil, who)
 end
 
 local function Crafter()

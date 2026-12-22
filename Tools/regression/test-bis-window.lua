@@ -212,7 +212,7 @@ local function Fixture()
             local enchant = state.enchants and state.enchants[slot]
             return enchant and "|Hitem:" .. id .. ":" .. enchant .. ":|h[Item]|h" or links[id]
         end,
-        IsPlayerSpell = function(spell) return spell == state.known end,
+        C_SpellBook = { IsSpellKnown = function(spell) return spell == state.known end },
         -- With state.enchantLine, an item link's tooltip carries that permanent enchant line.
         C_TooltipInfo = { GetHyperlink = function()
             return { lines = { { type = 1, leftText = "Item" }, state.enchantLine

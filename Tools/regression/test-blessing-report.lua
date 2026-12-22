@@ -35,7 +35,7 @@ local env = setmetatable({
     IsInGuild = function() return guild end,
     LE_PARTY_CATEGORY_INSTANCE = 2,
     InCombatLockdown = function() return combat end,
-    SendChatMessage = function(text, channel) sent[#sent + 1] = { text, channel } end,
+    C_ChatInfo = { SendChatMessage = function(text, channel) sent[#sent + 1] = { text, channel } end },
     Ambiguate = function(name) return (name:gsub(" .*", "")) end,
     GetTime = function() return now end,
     C_Item = { GetItemCount = function() return symbols end },

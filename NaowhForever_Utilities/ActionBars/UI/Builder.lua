@@ -193,7 +193,7 @@ local function PaintSlot(tile, region, i)
     local kept = not skip[slot]
     local dim = not kept and not region.out
     wipe(look)
-    look.texture = GetActionTexture(slot)
+    look.texture = C_ActionBar.GetActionTexture(slot)
     look.key = GetActionInfo(slot) and P.KeyText(entry.commands[i]) or ""
     look.alpha, look.grey, look.mark = dim and OUT_ALPHA or 1, not kept, dim
     look.edge = dim and T.muted or nil
@@ -575,7 +575,7 @@ local function UnFocus(box) box:ClearFocus() end
 local function AutoIcon()
     for _, page in ipairs(P.STRIP_PAGES) do
         for i = 1, SLOTS_PER_BAR do
-            local texture = GetActionTexture((page - 1) * SLOTS_PER_BAR + i)
+            local texture = C_ActionBar.GetActionTexture((page - 1) * SLOTS_PER_BAR + i)
             if texture then return texture end
         end
     end
@@ -611,7 +611,7 @@ end
 local function FillPicker(grid)
     local seen, textures = {}, { false }
     for _, slot in ipairs(Sets.SlotList()) do
-        local texture = GetActionTexture(slot)
+        local texture = C_ActionBar.GetActionTexture(slot)
         if texture and not seen[texture] and #textures < PICKER_MAX then
             seen[texture] = true
             textures[#textures + 1] = texture

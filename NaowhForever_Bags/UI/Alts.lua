@@ -81,7 +81,7 @@ end
 local function ItemClick(button)
     if IsModifiedClick("CHATLINK") then
         local _, link = C_Item.GetItemInfo(button.link)
-        if link then ChatEdit_InsertLink(link) end
+        if link then ChatFrameUtil.InsertLink(link) end
     end
 end
 
