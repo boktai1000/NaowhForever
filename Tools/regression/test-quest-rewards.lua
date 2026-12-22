@@ -2,8 +2,8 @@
 -- keeps them per class and hands old classless picks to the first class to log in, unconfirmed until that class picks
 -- them again, tolerates damaged entries, and falls back to the title kept at save time; the window's X removes that
 -- quest's pick, its Confirm All asks first and confirms only this class's unconfirmed picks and is hidden when there are
--- none, and its subtitle stays on one line that stops before the close button, loaded with the Shared files and the
--- window against stubs.
+-- none, and its subtitle stays on one line that stops before the close button; a confirmed pick is selected as the
+-- hand-in window opens and again as late items redraw it. Loaded with the Shared files and the window against stubs.
 local Load = dofile("Tools/regression/load_files.lua")
 local TocFiles = dofile("Tools/regression/toc_files.lua")
 
@@ -265,5 +265,38 @@ check("picking it again confirms it", db.questRewards.DRUID[1] == 222 and select
 check("a confirmed pick is handed in for you", HandIn() == 2)
 button.scripts.OnClick(button)
 check("Alt-clicking a confirmed pick still clears it", db.questRewards.DRUID[1] == nil and HandIn() == nil)
+
+local questInfo = env.QuestInfoFrame
+local panelShown = true
+env.QuestFrameRewardPanel = { IsShown = function() return panelShown end }
+env.QuestInfoItem_OnClick = function(clicked) questInfo.itemChoice = clicked:GetID() end
+local rewards = {}
+for i = 1, #choices do
+    rewards[i] = Frame()
+    rewards[i].type = "choice"
+    rewards[i].GetID = function() return i end
+end
+env.QuestInfoRewardsFrame = { RewardButtons = rewards }
+-- The game's reward templates hold its own QuestInfo_ShowRewards, so opening the panel reaches a hook on
+-- QuestInfo_Display only; QUEST_ITEM_UPDATE calls QuestInfo_ShowRewards by name. Both draw with nothing chosen.
+local function Drawn(name)
+    questInfo.itemChoice = 0
+    if hooks[name] then hooks[name]() end
+    return questInfo.itemChoice
+end
+local OPEN, LATE_ITEM = "QuestInfo_Display", "QuestInfo_ShowRewards"
+questInfo.questLog = nil
+db.questRewards = { DRUID = { [1] = 222 } }
+check("a saved reward is selected as the hand-in window opens", Drawn(OPEN) == 2)
+check("and again when a late item redraws it", Drawn(LATE_ITEM) == 2)
+db.questRewards.DRUID[1] = -222
+check("one not confirmed is not selected", Drawn(OPEN) == 0)
+db.questRewards.DRUID[1] = 222
+panelShown = false
+check("nothing is selected as a quest is offered", Drawn(OPEN) == 0)
+panelShown, questInfo.questLog = true, true
+check("nor in the quest log", Drawn(OPEN) == 0)
+questInfo.questLog, settings.questRewardPicks = nil, false
+check("nor with Saved Quest Rewards off", Drawn(OPEN) == 0)
 
 print(checks .. " saved quest reward checks passed")

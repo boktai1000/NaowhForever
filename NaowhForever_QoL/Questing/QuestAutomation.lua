@@ -314,6 +314,7 @@ end
 
 hooksecurefunc("QuestInfo_GetRewardButton", OnRewardButton)
 hooksecurefunc("QuestInfo_ShowRewards", OnShowRewards)
+hooksecurefunc("QuestInfo_Display", OnShowRewards)
 events:SetScript("OnEvent", OnEvent)
 
 hooksecurefunc(S, "Set", function(key)

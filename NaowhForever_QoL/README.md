@@ -1542,7 +1542,7 @@ NaowhForever_QoL/
 - The Saved Quest Rewards window is `WIDTH` 620 wide so its English subtitle, with the Alt-click hint, fits on
   its one line before the close button; it ran out of the window at 460. A longer translation is cut short.
 - A reward's item ID comes with it before the item is cached; its link may not.
-- Every layout of the rewards ends by clearing the choice (the reward panel's OnShow, then QUEST_ITEM_UPDATE as uncached items arrive), so the saved pick is selected after QuestInfo_ShowRewards.
+- Every layout of the rewards ends by clearing the choice (the reward panel's OnShow, then QUEST_ITEM_UPDATE as uncached items arrive), so the saved pick is selected after each one. The panel's OnShow draws through `QuestInfo_Display`, whose templates hold the game's own `QuestInfo_ShowRewards`, so a hook on that name never runs as the window opens, only for QUEST_ITEM_UPDATE: both are hooked.
 - A quest a player shared with you is not shared again when you accept it: the group already has it.
 - Sharing makes the same call as Blizzard's Share button (QuestLogPushQuest). It is blocked in combat, so a quest accepted mid-fight is not shared.
 - A quest that asks for gold to hand in (`GetQuestMoneyToGet`) is left on its reward step for the player: the gold is taken by `GetQuestReward`, and Blizzard's Complete button asks to confirm the payment first (`CONFIRM_COMPLETE_EXPENSIVE_QUEST`), which handing it in for them would skip. The progress step before it still continues.
