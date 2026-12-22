@@ -1736,9 +1736,8 @@ end
 function ns.ResetProfileNamed(name)
     local sv = DB()
     if type(sv.profiles[name]) ~= "table" then return false, ns.L(ERR_NO_PROFILE) end
-    sv.profiles[name] = {}
+    ns.EmptyProfile(sv.profiles[name])
     if name == sv.charActive[CharKey()] then
-        activeRoot = nil
         ns.QueueReapply()
         if ns.ReconcileModules then ns.ReconcileModules() end
     end

@@ -64,7 +64,8 @@ Core/
   Settings.lua         the QoL settings store (ns.QoLSettings) and its defaults: the QoL features',
                                     and the keys the core, the setup and other modules read
   Profiles/Setups.lua  Naowh's setups applied and compared (ns.ApplyPreset, ns.UsePreset,
-                                    ns.PresetChanges); a preset's module list goes through Setup.PresetSwitches
+                                    ns.PresetChanges); a preset's module list goes through Setup.PresetSwitches.
+                                    Reset empties a profile down to what a setup keeps (ns.EmptyProfile)
   AlertStack.lua       the Alerts group: alerts stacked under one Unlock Mode mover (ns.AlertStack)
 
   Pages.xml                         the pages that load after the Badges
@@ -318,11 +319,12 @@ Settings and profiles
 - An account-wide import turns auto switching off (keeping the map): otherwise every alt went
   straight back to its old profile.
 - A deleted "Default" is replaced as the account default, or a later first login starts empty.
-- Reset puts an empty profile in the old one's place, as New Profile does over a name in use, and
-  applies it as a switch does: with nothing saved, every setting reads its default. Only a module
-  whose own addon is off in the AddOns list stays off: `ReconcileModules` follows the list when no
-  switch is saved. What else a profile holds goes with it: class macros, and the lists and picks a
-  setup keeps (`KEEP` in `Profiles/Setups.lua`). The account's lists, builds and raid reminders stay.
+- Reset empties the profile and applies it as a switch does: with nothing saved, every setting reads
+  its default. Only a module whose own addon is off in the AddOns list stays off: `ReconcileModules`
+  follows the list when no switch is saved. What a setup keeps stays (`KEEP` in `Profiles/Setups.lua`,
+  and `ns.PROFILE_OWN`): the prompt only says settings, and a player can't get saved picks, lists and
+  layouts back. Without the took-over flags, turning our character or inspect panel off later would
+  leave EllesmereUI's off too. Class macros go; the account's lists, builds and raid reminders stay.
 - Reapplies are coalesced: two switches in one frame apply once.
 - The TTS voice list is cached because `GetTtsVoices` builds a table per call. Blizzard's TTS panel
   raises no event, so closing it or Settings drops the cache (not combat start, which stalled

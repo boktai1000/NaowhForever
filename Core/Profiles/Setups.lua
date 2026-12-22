@@ -1,4 +1,5 @@
--- Setups.lua: Naowh's setups applied to your profile and compared with it (ns.ApplyPreset, ns.UsePreset, ns.PresetChanges).
+-- Setups.lua: Naowh's setups applied to your profile and compared with it (ns.ApplyPreset, ns.UsePreset, ns.PresetChanges),
+-- and a profile emptied down to what a setup keeps (ns.EmptyProfile).
 local ns = _G.NaowhForever
 
 local S = ns.QoLSettings
@@ -19,14 +20,17 @@ local APPLY = ns.L("Apply")
 local KEEP_ROOT = "tankReminder"
 local LINE_BREAK, LIST_JOIN = "\n", ", "
 
+local function Keep(kept, root, db, keys)
+    local values = type(root[db]) == "table" and root[db]
+    for _, k in ipairs(keys) do
+        if values and values[k] ~= nil then kept[db] = kept[db] or {}; kept[db][k] = values[k] end
+    end
+end
+
 local function Kept(root)
     local kept = {}
-    for db, keys in pairs(KEEP) do
-        local values = type(root[db]) == "table" and root[db]
-        for _, k in ipairs(keys) do
-            if values and values[k] ~= nil then kept[db] = kept[db] or {}; kept[db][k] = values[k] end
-        end
-    end
+    for db, keys in pairs(KEEP) do Keep(kept, root, db, keys) end
+    Keep(kept, root, "qol", ns.PROFILE_OWN.qol)
     return kept
 end
 
@@ -45,23 +49,35 @@ local function Replace(root, profile)
     if type(root.qol) ~= "table" then root.qol = {} end
 end
 
-function ns.ApplyPreset(key, skip)
-    local root = ns.SettingsRoot()
-    local restore = skip and ns.Profiles.KeepModules(root, skip)
-    local qol = type(root.qol) == "table" and root.qol or {}
-    local own, was = {}, {}
-    for _, k in ipairs(ns.PROFILE_OWN.qol) do own[k] = qol[k] end
-    local kept = Kept(root)
+local function RivalSwitches()
+    local was = {}
     for _, k in ipairs(RIVALS) do was[k] = S.Get(k) end
-    Replace(root, P[key].profile)
-    if ns.Setup then ns.Setup.PresetSwitches(P[key]) end
-    for k, value in pairs(own) do root.qol[k] = value end
-    PutBack(root, kept)
-    if restore then restore(root) end
-    root.qol.preset = skip and "custom" or key
+    return was
+end
+
+local function TellRivals(was)
     for _, k in ipairs(RIVALS) do
         if S.Get(k) ~= was[k] then S.Set(k, S.Get(k)) end
     end
+end
+
+function ns.ApplyPreset(key, skip)
+    local root = ns.SettingsRoot()
+    local restore = skip and ns.Profiles.KeepModules(root, skip)
+    local kept, was = Kept(root), RivalSwitches()
+    Replace(root, P[key].profile)
+    if ns.Setup then ns.Setup.PresetSwitches(P[key]) end
+    PutBack(root, kept)
+    if restore then restore(root) end
+    root.qol.preset = skip and "custom" or key
+    TellRivals(was)
+end
+
+function ns.EmptyProfile(root)
+    local kept, was = Kept(root), RivalSwitches()
+    wipe(root)
+    PutBack(root, kept)
+    TellRivals(was)
 end
 
 local function ModuleSkips()
