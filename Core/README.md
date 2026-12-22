@@ -318,6 +318,11 @@ Settings and profiles
 - An account-wide import turns auto switching off (keeping the map): otherwise every alt went
   straight back to its old profile.
 - A deleted "Default" is replaced as the account default, or a later first login starts empty.
+- Reset puts an empty profile in the old one's place, as New Profile does over a name in use, and
+  applies it as a switch does: with nothing saved, every setting reads its default. Only a module
+  whose own addon is off in the AddOns list stays off: `ReconcileModules` follows the list when no
+  switch is saved. What else a profile holds goes with it: class macros, and the lists and picks a
+  setup keeps (`KEEP` in `Profiles/Setups.lua`). The account's lists, builds and raid reminders stay.
 - Reapplies are coalesced: two switches in one frame apply once.
 - The TTS voice list is cached because `GetTtsVoices` builds a table per call. Blizzard's TTS panel
   raises no event, so closing it or Settings drops the cache (not combat start, which stalled
