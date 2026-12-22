@@ -379,7 +379,7 @@ local S = UI.ModuleSettings("qol", {
     transportTimers = F.transportTimers, transportShare = true,
     lavaJumps = F.lavaJumps, lavaJumpsPos = false, lavaJumpsPerfectColor = { r = 0.2, g = 0.9, b = 0.3 },
     lavaJumpsOkColor = { r = 1, g = 0.82, b = 0 }, lavaJumpsMissColor = { r = 1, g = 0.25, b = 0.2 },
-    transportZone = false, transportZoneFont = "", transportZoneFontSize = 12, transportZoneOutline = "",
+    transportZone = false, transportZoneNear = false, transportZoneFont = "", transportZoneFontSize = 12, transportZoneOutline = "",
     transportZoneBackground = "card", transportZonePos = { point = "TOP", relPoint = "TOP", x = 274, y = -77 },
     flightPoint = F.flightPoint, flightPointMap = false, flightPointFont = "",
     flightPointFontSize = 12, flightPointOutline = "OUTLINE", flightPointBackground = "none",

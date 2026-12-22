@@ -1892,6 +1892,12 @@ NaowhForever_QoL/
   change fits it again.
 - A profile switch reapplies one frame later (`ns.QueueReapply`), so a redraw that lands in that
   frame with the timers off in the new profile draws nothing.
+- Only Near the Dock (`transportZoneNear`, off by default) lists only the stops within `DOCK_RANGE`
+  (300 yards) of you, and hides the card when there is none. The range reaches between the docks a
+  town shares (Auberdine's three and Menethil's two are each under 200 yards apart), so they are
+  listed together, while a large zone or Stormwind's inner districts show nothing.
+- No event says how far a dock is, so with it on `UnitPosition` is read every `UPDATE_EVERY` (1 s),
+  only in a zone with a stop, and the card is drawn again only when the list changes.
 - It is built the first time the Zone Timer is on, so its mover is there when Unlock Mode opens.
   Its default place, `transportZonePos`, is where the old timer window sat.
 

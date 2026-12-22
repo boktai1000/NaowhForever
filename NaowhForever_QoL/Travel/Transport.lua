@@ -16,6 +16,7 @@ local Calls = ns.TransportCalls
 local PIN_SIZE = 16
 local MAX_PINS = 3
 local UPDATE_EVERY = 1
+local DOCK_RANGE = 300
 local SECONDS_PER_MINUTE = ns.QoLConstants.SECONDS_PER_MINUTE
 local HINT = ns.QoLConstants.HINT_RGB
 local WHITE = ns.QoLConstants.WHITE_RGB
@@ -57,8 +58,8 @@ local TEXT_AT_DOCK = ns.L("Time it from its minimap pin at the dock.")
 local TEXT_SHIP_DEPARTS = ns.L("Departs in %d:%02d")
 local TEXT_SHIP_ARRIVES = ns.L("Arrives in %d:%02d")
 
-local layer, events, hud, unlocked
-local spots, zoneSpots, names, times = {}, {}, {}, {}
+local layer, events, hud, unlocked, nearTicker
+local spots, zoneSpots, listed, names, times = {}, {}, {}, {}, {}
 local elapsed, hudElapsed = 0, 0
 
 local function On()
@@ -67,6 +68,10 @@ end
 
 local function ZoneOn()
     return On() and S.Get("transportZone") == true
+end
+
+local function NearOnly()
+    return S.Get("transportZoneNear") == true
 end
 
 local function Color(kind, seconds)
@@ -179,11 +184,31 @@ local function Label(key)
     return label
 end
 
+local function Near(stop, x, y, continent)
+    if not x or stop.continent ~= continent then return false end
+    local dx, dy = stop.x - x, stop.y - y
+    return dx * dx + dy * dy <= DOCK_RANGE * DOCK_RANGE
+end
+
+local function ListStops()
+    local nearOnly, count, changed = NearOnly(), 0, false
+    local x, y, _, continent
+    if nearOnly then x, y, _, continent = UnitPosition(PLAYER) end
+    for _, key in ipairs(zoneSpots) do
+        if not nearOnly or Near(Data[key], x, y, continent) then
+            count = count + 1
+            if listed[count] ~= key then listed[count], changed = key, true end
+        end
+    end
+    for i = #listed, count + 1, -1 do listed[i], changed = nil, true end
+    return changed
+end
+
 local function DrawTimes(fit)
     wipe(times)
-    if zoneSpots[1] then
+    if listed[1] then
         local now = GetServerTime()
-        for i, key in ipairs(zoneSpots) do
+        for i, key in ipairs(listed) do
             local text, color = TimeText(key, now)
             times[i] = Tinted(text, color)
         end
@@ -204,21 +229,37 @@ local function OnZoneTick(_, delta)
     if ZoneOn() then DrawTimes() end
 end
 
-local function ShowZone()
-    if not hud then return end
-    local shown = ZoneOn() and (zoneSpots[1] ~= nil or unlocked == true)
+local function DrawZone()
+    local shown = ZoneOn() and (listed[1] ~= nil or unlocked == true)
     hud.mover:SetShown(shown and unlocked == true)
     if not shown then
         hud:Hide()
         return
     end
     wipe(names)
-    for i, key in ipairs(zoneSpots) do names[i] = Label(key) end
+    for i, key in ipairs(listed) do names[i] = Label(key) end
     names[1] = names[1] or ns.L(SAMPLE_ROUTE)
     hud.names:SetText(table.concat(names, LINE_BREAK))
     hudElapsed = 0
     DrawTimes(true)
     hud:Show()
+end
+
+local function OnNearTick()
+    if ListStops() then DrawZone() end
+end
+
+local function ShowZone()
+    if not hud then return end
+    local wanted = ZoneOn() and NearOnly() and zoneSpots[1] ~= nil
+    if wanted and not nearTicker then
+        nearTicker = C_Timer.NewTicker(UPDATE_EVERY, OnNearTick)
+    elseif not wanted and nearTicker then
+        nearTicker:Cancel()
+        nearTicker = nil
+    end
+    ListStops()
+    DrawZone()
 end
 
 local function SaveZone(pos)
@@ -377,6 +418,8 @@ ns.Shared.Settings.Page(PAGE, S):Card({
           help = "Sends the ships you time to your group and guild." },
         { key = "transportZone", label = "Zone Timer", toggle = true,
           help = "Shows the times of the boats and zeppelins in the zone you are in." },
+        { key = "transportZoneNear", label = "Only Near the Dock", toggle = true, needs = "transportZone",
+          help = "Shows the Zone Timer only when you are close to a dock." },
         ns.Shared.Settings.Look("transportZone", { text = true, size = St.HUD_TEXT_RANGE, background = "card",
             needs = "transportZone" }),
     },
