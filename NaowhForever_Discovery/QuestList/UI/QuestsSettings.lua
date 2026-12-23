@@ -13,6 +13,7 @@ local ORDER_QUESTS = 10
 local ORDER_TOOLTIPS = 11
 local ORDER_NAMEPLATES = 12
 local ORDER_PARTY = 13
+local ORDER_BREADCRUMBS = 14
 local TEXT_OFF = ns.L("Turn on Discovery")
 local TEXT_PINS_OFF = ns.L("Turn on Quest Givers")
 local TEXT_DUNGEON_OFF = ns.L("Turn on Color Dungeon Quests")
@@ -95,6 +96,15 @@ page:Card({
 page:Card({
     id = "partyProgress", name = "Share Quest Progress", order = ORDER_PARTY, switch = "partyProgress",
     help = "Swaps quest progress with your party's Naowh Forever, shown on quest pins and tooltips.",
+})
+
+page:Card({
+    id = "breadcrumbWarn", name = "Breadcrumb Warnings", order = ORDER_BREADCRUMBS, switch = "breadcrumbWarn",
+    help = "Asks to drop a quest you take that closes a breadcrumb you could still do.",
+    rows = {
+        { key = "breadcrumbDrop", label = "Drop Without Asking", toggle = true,
+          help = "Drops the quest by itself the first time you take it." },
+    },
 })
 
 table.insert(ns.Shared.MapPins, {

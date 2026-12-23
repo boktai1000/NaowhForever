@@ -24,6 +24,8 @@ NaowhForever_Discovery/QuestList/
   Quests.lua                  the quest rules: yours, done, chains, givers, search (Completo.Quests)
   Givers.lua                  learns which quests a quest giver really offers you
   History.lua                 Quest History: the quests you take, hand in and drop, and your levels (Completo.History)
+  Breadcrumbs.lua             Breadcrumb Warnings: warns when a quest you take closes a breadcrumb you could still do,
+                              and can drop it (ns.DroppedForBreadcrumb)
   Objectives.lua              where the quests in your log send you: objectives and hand-ins (Completo.Objectives)
   Party.lua                   Share Quest Progress: your party's quest objectives, by addon message (Completo.Party)
   Rares.lua                   the rare rules: yours, zones, spots, drops, your kills (Completo.Rares)
@@ -60,8 +62,8 @@ NaowhForever_Discovery/QuestList/
 Each layer only uses the ones above it: `Data` fills the rules, `View` draws what they decide,
 and `UI` places it on screen. Everything the module shares hangs off `ns.Completo`; only what
 the rest of the addon calls is on `ns` (`CompletoSettings`, `OpenCompletoWindow`,
-`ToggleCompletoWindow`, `FindQuestsAndRares` for QoL's Find window, and the binding's
-`NaowhForever_ToggleCompleto`).
+`ToggleCompletoWindow`, `FindQuestsAndRares` for QoL's Find window, `DroppedForBreadcrumb` for QoL's
+Accept Quests, and the binding's `NaowhForever_ToggleCompleto`).
 
 ## The data
 
@@ -345,6 +347,19 @@ quest and creature pages. Do not edit them by hand: change the tool and run it a
   `KEEP` (5000), about a character's whole levelling. A drop is the quest `C_QuestLog.SetAbandonQuest` was given
   when `C_QuestLog.AbandonQuest` runs (secure hooks on both): `QUEST_REMOVED` comes for a hand-in too, and
   which comes first is not documented. It keeps nothing from before it is turned on.
+- Breadcrumb Warnings asks `Q.LostTo` once a quest you took is in your log: the quests that taking it closes and
+  that you could have picked up until then, a breadcrumb by its target (or one of the target's group) and a quest by
+  its `D.ClosedBy`. Two quests that close each other are a choice, so neither warns. A quest you are too low for, one
+  that needs an earlier quest, one its giver was seen not to offer and one you hid from the map do not warn either,
+  so hiding a breadcrumb's ! also turns its warning off.
+- It names the map the breadcrumb's giver stands on (`Q.Spot`), not the zone the quest is filed under: Journey to
+  Astranaar is Darkshore's, but Fiora Longears is in Theramore.
+- It looks a frame after `QUEST_ACCEPTED`, so everything else listening for a quest taken still finds it in the log.
+- Dropping the quest makes the breadcrumb open again, as long as the quest was not handed in. Drop Without Asking
+  drops a quest once a session: taken again it asks, so you can keep it and no other addon's auto accept can make it
+  take and drop one quest over and over. QoL's Accept Quests leaves a dropped quest to you while its breadcrumb is
+  still open (`ns.DroppedForBreadcrumb`).
+- A quest an item begins (`Q.Item`) is never dropped without asking: dropping it can take the item with it.
 - The History tab shows the latest `HISTORY_SHOWN` (300) lines, newest first, a section per day; a
   search reads every line's title.
 - Find's Creatures & Objects are every hand-in NPC and objective creature or object the data places, one per
@@ -462,8 +477,8 @@ quest and creature pages. Do not edit them by hand: change the tool and run it a
 - `lua Tools/regression/test-completo-quest-givers.lua`: a quest the data says is not yours becomes yours
   once a giver offers it, and a closed quest it offers opens, while one opened past a requirement still
   closes.
-- `lua Tools/regression/test-completo-quest-gating.lua`: exclusive groups, breadcrumbs, a quest that needs
-  it taken, professions and camp recipes close a quest, a quest Forever does not offer yet, a quest in your
+- `lua Tools/regression/test-completo-quest-gating.lua`: exclusive groups, breadcrumbs, what taking a quest
+  closes that you could still do, a quest that needs it taken, professions and camp recipes close a quest, a quest Forever does not offer yet, a quest in your
   log counts toward its zone, and every zone's count stays cheap.
 - `lua Tools/regression/test-completo-quest-pins.lua`: the quest pins are Pin Size and keep one
   size on screen as the map zooms.
@@ -473,6 +488,8 @@ quest and creature pages. Do not edit them by hand: change the tool and run it a
   on and off, the Faire's givers following the Faire, and the shipped data's holidays.
 - `lua Tools/regression/test-completo-quest-history.lua`: what Quest History keeps, per character, and that it
   listens to nothing while off.
+- `lua Tools/regression/test-completo-breadcrumbs.lua`: Breadcrumb Warnings asks, drops once, leaves a quest an item
+  begins, and listens to nothing while off.
 - `lua Tools/regression/test-completo-unit-tips.lua`: what a creature's tooltip adds, and when it adds nothing.
 - `lua Tools/regression/test-completo-party-progress.lua`: what is said and when, what is taken, and each
   member's progress by an objective's place.

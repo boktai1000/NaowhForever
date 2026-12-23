@@ -14,6 +14,7 @@ local S = ns.UI.ModuleSettings("completo", {
     mapObjectives = F.mapObjectives, mapObjectivesTracked = false, mapObjectivePinSize = 20,
     mapObjectivePaths = false,
     minimapQuests = F.minimapQuests, minimapQuestSize = 16, history = F.history,
+    breadcrumbWarn = F.breadcrumbWarn, breadcrumbDrop = false,
     unitTips = F.unitTips, nameplateQuests = F.nameplateQuests, partyProgress = F.partyProgress,
     rareHideKilled = false, rareAlert = F.rareAlert, rareAlertKilled = false, rareAlertSkull = false,
     rareSound = true, rareSoundKey = "file:gruntlinghorn", rareSoundInstances = false, rareAlertPosition = nil, rareAlertScale = 1,

@@ -21,7 +21,7 @@ local HIDDEN_STORE = "completoHidden"
 local STALE_AFTER = 60
 local NONE = {}
 
-local mine, zoneOf, chains, chainOf, closers, recipes, needs, teaches, breadcrumbsTo
+local mine, zoneOf, chains, chainOf, closers, recipes, needs, teaches, breadcrumbsTo, loses
 local ranks, untils, maxLevels, minReps, maxReps, factions
 local opened, reopened = {}, {}
 local done, logged, skills, known, standings = {}, {}, {}, {}, {}
@@ -30,7 +30,7 @@ local zoneChains, zoneSingles, seenChain = {}, {}, {}
 local found, foundIn = {}, {}
 local named = {}
 local givers, spare, giverAt = {}, {}, {}
-local blocking = {}
+local blocking, lost = {}, {}
 local readAt
 
 local Q = {}
@@ -88,8 +88,23 @@ local function AddCloser(id, other)
     list[#list + 1] = other
 end
 
+local function AddLoss(id, other)
+    AddCloser(id, other)
+    if not (mine[id] and mine[other]) then return end
+    local list = loses[other] or {}
+    list[#list + 1] = id
+    loses[other] = list
+end
+
+local function ClosesBack(id, other)
+    for _, closer in ipairs(D.ClosedBy[other] or NONE) do
+        if closer == id then return true end
+    end
+    return false
+end
+
 local function IndexClosers()
-    closers, recipes, factions, breadcrumbsTo = {}, {}, {}, {}
+    closers, recipes, factions, breadcrumbsTo, loses = {}, {}, {}, {}, {}
     needs, teaches, ranks, untils = D.Profession or NONE, D.Recipe or NONE, D.SkillRank or NONE, D.Until or NONE
     maxLevels, minReps, maxReps = D.MaxLevel or NONE, D.MinReputation or NONE, D.MaxReputation or NONE
     local groupOf = {}
@@ -102,9 +117,9 @@ local function IndexClosers()
         end
     end
     for id, target in pairs(D.Breadcrumb or NONE) do
-        AddCloser(id, target)
+        AddLoss(id, target)
         for _, other in ipairs(groupOf[target] or NONE) do
-            if other ~= target then AddCloser(id, other) end
+            if other ~= target then AddLoss(id, other) end
         end
         if mine[id] then
             local list = breadcrumbsTo[target] or {}
@@ -122,7 +137,9 @@ local function IndexClosers()
         end
     end
     for id, others in pairs(D.ClosedBy or NONE) do
-        for _, other in ipairs(others) do AddCloser(id, other) end
+        for _, other in ipairs(others) do
+            if ClosesBack(id, other) then AddCloser(id, other) else AddLoss(id, other) end
+        end
     end
     for _, spell in pairs(teaches) do recipes[spell] = true end
     for _, rep in pairs(minReps) do factions[rep[1]] = true end
@@ -192,7 +209,7 @@ local function ShortOfReputation(id)
     return standing ~= nil and standing < rep[2]
 end
 
-local function Closed(id)
+local function Closed(id, taken)
     local state
     local skill = needs[id]
     if Q.Unavailable(id) then
@@ -204,7 +221,7 @@ local function Closed(id)
     else
         local list = closers[id] or NONE
         for i = 1, #list do
-            if done[list[i]] or logged[list[i]] then
+            if done[list[i]] or logged[list[i]] and list[i] ~= taken then
                 state = "closed"
                 break
             end
@@ -544,11 +561,11 @@ function Q.Title(id)
     return Names.Quest(id) or quest and quest[NAME] or C_QuestLog.GetTitleForQuestID(id)
 end
 
-function Q.Expected(id)
+function Q.Expected(id, taken)
     if done[id] then return "done" end
     if Q.InLog(id) then return "log" end
     if D.Events[id] and not Q.EventOn(id) then return "event" end
-    local closed = Closed(id)
+    local closed = Closed(id, taken)
     if closed then return closed end
     if not Q.Opened(id) then return "later" end
     if UnitLevel("player") < Q.RequiredLevel(id) then return "low" end
@@ -683,6 +700,20 @@ end
 
 function Q.ShowHidden()
     wipe(CharStore(HIDDEN_STORE))
+end
+
+function Q.LostTo(id)
+    Prepare()
+    wipe(lost)
+    if not loses[id] then return lost end
+    Q.Update()
+    for _, other in ipairs(loses[id]) do
+        if Q.Expected(other, id) == "open" and not Q.NotOffered(other) and not Q.Hidden(other) then
+            lost[#lost + 1] = other
+        end
+    end
+    table.sort(lost)
+    return lost
 end
 
 function Q.HasGivers(mapID)

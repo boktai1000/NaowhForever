@@ -3,7 +3,8 @@
 -- a quest that needs it done or in your log, a profession you lack or are short of its rank in, a camp
 -- recipe you know, a level or a reputation past what it is given to, a quest that closes it done or in
 -- your log, or the one it is given until done, or one Forever does not offer yet. One needing more reputation
--- is "Needs reputation". A closed quest its giver offers is open for good. Then the shipped data's gates, with Season of Discovery's
+-- is "Needs reputation". A closed quest its giver offers is open for good. Taking a quest loses the breadcrumbs and the
+-- quests it closes that you could still take, but no choice of one of two. Then the shipped data's gates, with Season of Discovery's
 -- versions of classic quests left out, and the zone counts' cost.
 local function Read(path)
     local f = assert(io.open(path, "rb"))
@@ -28,6 +29,7 @@ local function Env(ns)
     return setmetatable({
         _G = { NaowhForever = ns },
         wipe = function(t) for k in pairs(t) do t[k] = nil end return t end,
+        GetTime = function() return 0 end,
         UnitFactionGroup = function() return "Alliance" end,
         UnitRace = function() return "Human", "Human", 1 end,
         UnitClass = function() return "Warrior", "WARRIOR", 1 end,
@@ -74,7 +76,7 @@ ns.CompletoQuestData = {
     MinReputation = { [11] = { MAGRAM, 3000 } },
     MaxReputation = { [12] = { RATCHET, 0 } },
     MaxLevel = { [13] = 9 },
-    ClosedBy = { [14] = { 15 } },
+    ClosedBy = { [14] = { 15 }, [11] = { 12 }, [12] = { 11 } },
     Until = { [16] = 15 },
     Unavailable = { [17] = true },
 }
@@ -187,6 +189,41 @@ Fresh()
 Q.SetReopened(17)
 Check(Q.State(17) == "open" and Pinned(17), "one its giver offers is open")
 
+local function Loses(id, ...)
+    local lost, wanted = Q.LostTo(id), { ... }
+    if #lost ~= #wanted then return false end
+    for i, other in ipairs(wanted) do
+        if lost[i] ~= other then return false end
+    end
+    return true
+end
+Fresh(nil, { 4 })
+Check(Q.State(3) == "closed" and Loses(4, 3), "taking a breadcrumb's target loses the breadcrumb you could still take")
+Fresh(nil, { 1 })
+Check(Loses(1, 3), "and so does taking another version of the target")
+Fresh()
+Check(Loses(4, 3), "it is known before the quest is taken too")
+Fresh(nil, { 15 })
+Check(Loses(15, 14), "a quest that closes another loses it")
+Fresh({ 3 }, { 4 })
+Check(Loses(4), "a breadcrumb you did is not lost")
+Fresh(nil, { 3, 4 })
+Check(Loses(4), "nor is one in your log")
+Fresh({ 1 }, { 4 })
+Check(Loses(4), "nor one that was closed already")
+Fresh(nil, { 6 })
+Check(Loses(6), "a quest that needs another does not lose it")
+Fresh(nil, { 12 })
+Check(Q.Expected(11, 12) == "open" and Loses(12), "two quests that close each other are a choice, neither is lost")
+Fresh(nil, { 4 })
+Q.SetOffered(3, false)
+Check(Loses(4), "one its giver does not offer is not lost")
+Q.SetOffered(3, true)
+Q.SetHidden(3, true)
+Check(Loses(4), "nor one hidden from the map")
+Q.SetHidden(3, false)
+Check(Loses(4, 3), "until it is shown again")
+
 local real = setmetatable({ _G = { NaowhForever = { CompletoQuestData = {} } } }, { __index = _G })
 local data = assert(loadstring(Read("NaowhForever_DiscoveryData/Quests.lua")))
 setfenv(data, real)
@@ -230,6 +267,8 @@ chunk = assert(loadstring(Read("NaowhForever_Discovery/QuestList/Quests.lua")))
 setfenv(chunk, Env(ns))
 chunk()
 Q = ns.Completo.Quests
+Fresh({ 76 }, { 11 })
+Check(Loses(11, 239), "Riverpaw Gnoll Bounty loses Westbrook Garrison Needs Help!")
 Fresh({ 95998, 96627 }, { 97915 })
 Measure("every zone's count", 15, Q.Progress)
 

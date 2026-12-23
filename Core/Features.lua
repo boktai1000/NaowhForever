@@ -271,6 +271,7 @@ ns.FEATURES = {
         mapObjectives = false,
         minimapQuests = false,
         history = false,
+        breadcrumbWarn = false,
         unitTips = false,
         nameplateQuests = false,
         partyProgress = false,

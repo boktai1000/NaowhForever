@@ -6,6 +6,7 @@
     <Script file="Holidays.lua"/>
     <Script file="Quests.lua"/>
     <Script file="History.lua"/>
+    <Script file="Breadcrumbs.lua"/>
     <Script file="Givers.lua"/>
     <Script file="Objectives.lua"/>
     <Script file="Party.lua"/>

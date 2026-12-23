@@ -1,6 +1,7 @@
 -- Run with Lua 5.1 from the repository root: Skip Grey Quests. While it is on, Accept Quests and Pick Quests
 -- From NPCs leave grey quests alone and pick the first quest on offer that is not grey; hand-ins are unchanged.
--- While it is off, nothing changes and the grey flags are never asked for.
+-- While it is off, nothing changes and the grey flags are never asked for. A quest Breadcrumb Warnings dropped is left
+-- for the player too.
 local checks = 0
 local function check(label, value) assert(value, label); checks = checks + 1 end
 
@@ -138,6 +139,22 @@ Fire("GOSSIP_SHOW")
 check("on: an NPC with only grey quests is left alone", #calls == 0)
 Fire("QUEST_GREETING")
 check("on: a greeting with only grey quests is left alone", #calls == 0)
+
+settings.questSkipGrey = false
+ns.DroppedForBreadcrumb = function(id) return id == 31 end
+availableQuests = { { questID = 31, isTrivial = false }, { questID = 32, isTrivial = false } }
+Fire("GOSSIP_SHOW")
+check("a quest Breadcrumb Warnings dropped is passed over in gossip", Only("GossipAvailable") == 32)
+local greetingIDs = { 31, 32 }
+env.GetAvailableQuestInfo = function(i) return false, 0, false, false, greetingIDs[i] end
+Fire("QUEST_GREETING")
+check("and in a greeting", Only("SelectAvailableQuest") == 2)
+questID = 31
+Fire("QUEST_DETAIL")
+check("and left open for the player when opened by hand", #calls == 0)
+questID = 32
+Fire("QUEST_DETAIL")
+check("while any other quest is accepted", Only("AcceptQuest"))
 
 activeQuests = { { questID = 31, isComplete = true } }
 Fire("GOSSIP_SHOW")

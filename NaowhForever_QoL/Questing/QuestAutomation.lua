@@ -5,6 +5,7 @@ local S = ns.QoLSettings
 
 local CLASS = select(2, UnitClass("player"))
 local CHOICE_ITEM_ID = 6
+local QUEST_ID_ANSWER = 5
 local SKIP_HELD = { ALT = IsAltKeyDown, CTRL = IsControlKeyDown, SHIFT = IsShiftKeyDown }
 local AUTO_EVENTS = { "QUEST_DETAIL", "QUEST_ACCEPT_CONFIRM", "QUEST_PROGRESS", "QUEST_COMPLETE",
     "QUEST_GREETING", "GOSSIP_SHOW" }
@@ -166,6 +167,14 @@ local function OnShowRewards()
     end
 end
 
+local function Dropped(questID)
+    return questID and ns.DroppedForBreadcrumb and ns.DroppedForBreadcrumb(questID)
+end
+
+local function DroppedOffer(index)
+    return ns.DroppedForBreadcrumb and Dropped(select(QUEST_ID_ANSWER, GetAvailableQuestInfo(index)))
+end
+
 local function PickFromGreeting()
     if On("questTurnIn") then
         for i = 1, GetNumActiveQuests() do
@@ -176,7 +185,9 @@ local function PickFromGreeting()
     if On("questAccept") then
         local skipGrey = S.Get("questSkipGrey")
         for i = 1, GetNumAvailableQuests() do
-            if not (skipGrey and GetAvailableQuestInfo(i)) then return SelectAvailableQuest(i) end
+            if not (skipGrey and GetAvailableQuestInfo(i)) and not DroppedOffer(i) then
+                return SelectAvailableQuest(i)
+            end
         end
     end
 end
@@ -192,7 +203,7 @@ local function PickFromGossip()
     if On("questAccept") then
         local skipGrey = S.Get("questSkipGrey")
         for _, quest in ipairs(C_GossipInfo.GetAvailableQuests()) do
-            if quest.questID and not (skipGrey and quest.isTrivial) then
+            if quest.questID and not (skipGrey and quest.isTrivial) and not Dropped(quest.questID) then
                 return C_GossipInfo.SelectAvailableQuest(quest.questID)
             end
         end
@@ -253,6 +264,7 @@ end
 
 function HANDLERS.QUEST_DETAIL()
     if not On("questAccept") or (S.Get("questSkipGrey") and C_QuestLog.IsQuestTrivial(GetQuestID())) then return end
+    if Dropped(GetQuestID()) then return end
     if QuestGetAutoAccept() then CloseQuest() else AcceptQuest() end
 end
 
