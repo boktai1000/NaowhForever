@@ -323,8 +323,13 @@ Settings and profiles
   its default. Only a module whose own addon is off in the AddOns list stays off: `ReconcileModules`
   follows the list when no switch is saved. What a setup keeps stays (`KEEP` in `Profiles/Setups.lua`,
   and `ns.PROFILE_OWN`): the prompt only says settings, and a player can't get saved picks, lists and
-  layouts back. Without the took-over flags, turning our character or inspect panel off later would
-  leave EllesmereUI's off too. Class macros go; the account's lists, builds and raid reminders stay.
+  layouts back. Text typed into a setting's box is a setting and goes. Without the took-over flags,
+  turning our character panel, inspect panel or Roll Bars off later would leave EllesmereUI's off too.
+  Class macros go; the account's lists, builds and raid reminders stay.
+- Reset also keeps `MARKS`: the Unlock Mode moves already made to the saved layouts, which would be made
+  a second time, and which macros exist only for the Consumable Bar, so they are deleted with it.
+- Reset ends in the same reload prompt as a setup: Bags and other modules' open windows don't follow
+  `ns.OnApply`.
 - Reapplies are coalesced: two switches in one frame apply once.
 - The TTS voice list is cached because `GetTtsVoices` builds a table per call. Blizzard's TTS panel
   raises no event, so closing it or Settings drops the cache (not combat start, which stalled

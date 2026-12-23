@@ -11,10 +11,19 @@ local DONE = ns.L("Every setting now follows %s. Reload now to finish?")
 local ON, OFF, SAME = ns.L("%s turns on: %s"), ns.L("%s turns off: %s"), ns.L("%s is what you have now.")
 local RIVALS = { "characterPanel", "inspectPanel" }
 local KEEP = {
-    qol = { "questRewards", "bagSpaceIgnore" },
+    qol = { "questRewards", "bagSpaceIgnore", "destroyCheapestIgnore", "watchListItems", "consumableBarItems",
+        "consumableBarItemFlags", "consumableBarDeclined", "lootRollBarsEuiWas" },
+    bags = { "catOrder", "catHidden", "catFolded", "catNames", "catCustom", "catPins", "catBreak", "catSpots",
+        "bagSections", "bagPins" },
+    professions = { "shopFavorites", "craftFavorites" },
     auraBuffs = { "campHiddenBonuses" },
     unlockMode = { "layouts" },
     journal = { "hiddenQuests" },
+}
+local MARKS = {
+    qol = { "consumableBarDockHeld" },
+    unlockMode = { "lootFeedOffAlerts" },
+    macros = { "barOnly" },
 }
 local APPLY = ns.L("Apply")
 local KEEP_ROOT = "tankReminder"
@@ -75,6 +84,7 @@ end
 
 function ns.EmptyProfile(root)
     local kept, was = Kept(root), RivalSwitches()
+    for db, keys in pairs(MARKS) do Keep(kept, root, db, keys) end
     wipe(root)
     PutBack(root, kept)
     TellRivals(was)

@@ -4835,6 +4835,7 @@ L["Resample Quality"] = true
 L["Resample Sharpness"] = true
 L["Reset %s"] = true
 L["Reset %s to default settings? Cannot be undone."] = true
+L["%s is back to its default settings. Reload now to finish?"] = true
 L["Reset Bar"] = true
 L["Reset Filters"] = true
 L["ROI Color Thresholds..."] = true

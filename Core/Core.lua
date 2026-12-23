@@ -1739,7 +1739,7 @@ function ns.ResetProfileNamed(name)
     ns.EmptyProfile(sv.profiles[name])
     if name == sv.charActive[CharKey()] then
         ns.QueueReapply()
-        if ns.ReconcileModules then ns.ReconcileModules() end
+        if ns.ReconcileModules then ns.ReconcileModules(true) end
     end
     return true
 end

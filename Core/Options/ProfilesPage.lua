@@ -39,6 +39,7 @@ local TEXT_COPY_OF = ns.L("Copy ")
 local TEXT_REPLACE_ASK = ns.L("Replace %s with a profile at default settings? Cannot be undone.")
 local TEXT_OVERWRITE_ASK = ns.L("Overwrite %s with a copy of %s? Cannot be undone.")
 local TEXT_RESET_ASK = ns.L("Reset %s to default settings? Cannot be undone.")
+local TEXT_RESET_DONE = ns.L("%s is back to its default settings. Reload now to finish?")
 local TEXT_DELETE_ASK = ns.L("Delete %s? Characters using it move to the account's default profile.")
 local TEXT_REPLACE, TEXT_OVERWRITE, TEXT_RESET, TEXT_DELETE = ns.L("Replace"), ns.L("Overwrite"), "Reset", "Delete"
 local TEXT_AND_MORE = ns.L("%s and %d more")
@@ -116,7 +117,11 @@ local function CopyNamed(from)
 end
 
 local function ResetActive(name)
-    ns.Confirm(TEXT_RESET_ASK:format(name), function() Done(ns.ResetProfileNamed(name)) end, nil, TEXT_RESET)
+    ns.Confirm(TEXT_RESET_ASK:format(name), function()
+        local ok, err = ns.ResetProfileNamed(name)
+        Done(ok, err)
+        if ok then ns.ConfirmReload(TEXT_RESET_DONE:format(name)) end
+    end, nil, TEXT_RESET)
 end
 
 local function DeleteNamed(name)

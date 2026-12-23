@@ -20,6 +20,13 @@ local ME, ALT = "Main-Realm", "Alt-Realm"
 local reapplied, reconciled, reloads = 0, 0, 0
 local rewards, ignored, friends = { MAGE = { [123] = 456 } }, { [6948] = true }, { "Friend#1234" }
 local camp, layouts, quests = { [1] = true }, { Raid = {} }, { [789] = true }
+local LISTS = {
+    qol = { "destroyCheapestIgnore", "watchListItems", "consumableBarItems", "consumableBarItemFlags",
+        "consumableBarDeclined" },
+    bags = { "catOrder", "catHidden", "catFolded", "catNames", "catCustom", "catPins", "catBreak", "catSpots",
+        "bagSections", "bagPins" },
+    professions = { "shopFavorites", "craftFavorites" },
+}
 local sv = {
     profiles = {
         Mine = {
@@ -38,11 +45,20 @@ local sv = {
     charActive = { [ME] = "Mine", [ALT] = "Mine" },
     account = { bisLists = { MAGE = {} } },
 }
+for db, keys in pairs(LISTS) do
+    sv.profiles.Lists = sv.profiles.Lists or { macros = { food = true, barOnly = { drink = true } },
+        unlockMode = { lootFeedOffAlerts = true, anchoredTo = { Alerts = {} } } }
+    local values = { slotSize = 50 }
+    for _, key in ipairs(keys) do values[key] = { key } end
+    sv.profiles.Lists[db] = values
+end
+sv.profiles.Lists.qol.lootRollBarsEuiWas = { value = true }
+sv.profiles.Lists.qol.consumableBarDockHeld = true
 local DEFAULTS = { fastLoot = false, slotSize = 37, enabled = true, characterPanel = true, inspectPanel = true }
 
 local ns = { L = function(text) return text end, PRESETS = {}, Shared = { Settings = { pages = {} } },
     QueueReapply = function() reapplied = reapplied + 1 end,
-    ReconcileModules = function() reconciled = reconciled + 1 end,
+    ReconcileModules = function(quiet) assert(quiet, "the page asks for the reload"); reconciled = reconciled + 1 end,
     ConfirmReload = function() reloads = reloads + 1 end, GamepadStandDown = function() return false end }
 local listeners = {}
 local function Get(store, key)
@@ -124,6 +140,19 @@ check("a profile not in use here is reset as well", ns.ResetProfileNamed("Third"
     and Keys(sv.profiles.Third) == "qol" and Keys(sv.profiles.Third.qol) == "questRewards")
 check("with nothing to apply, and our panel here not touched", reapplied == 2 and reconciled == 2 and reloads == 2
     and theirs.themedCharacterSheet == false)
+
+ns.ResetProfileNamed("Lists")
+local lists = sv.profiles.Lists
+for db, keys in pairs(LISTS) do
+    for _, key in ipairs(keys) do
+        check("a list you made stays: " .. db .. "." .. key, lists[db][key] and lists[db][key][1] == key)
+    end
+    check("a setting beside it goes: " .. db, lists[db].slotSize == nil)
+end
+check("Roll Bars can still give EllesmereUI's back", lists.qol.lootRollBarsEuiWas.value == true)
+check("saved layouts are not moved again", lists.qol.consumableBarDockHeld == true
+    and Keys(lists.unlockMode) == "lootFeedOffAlerts")
+check("the Consumable Bar's own macros are still known", Keys(lists.macros) == "barOnly" and lists.macros.barOnly.drink)
 
 local ok, err = ns.ResetProfileNamed("Gone")
 check("a profile that is not there is refused", ok == false and err == "no such profile" and sv.profiles.Gone == nil)
