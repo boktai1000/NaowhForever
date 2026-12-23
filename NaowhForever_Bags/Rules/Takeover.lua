@@ -140,6 +140,7 @@ local function Apply()
     if on == active and bank == bankOn and guild == guildOn then return end
     active, bankOn, guildOn = on, bank, guild
     Restore()
+    Window.Apply(on)
     B.BankWindow.Apply(bank)
     B.Saved.Apply(on)
     B.GuildBank.Apply(guild)

@@ -47,6 +47,7 @@ local EVENTS = { "BAG_UPDATE", "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_U
     "MERCHANT_SHOW", "MERCHANT_CLOSED", "QUEST_ACCEPTED", "QUEST_REMOVED", "BAG_NEW_ITEMS_UPDATED",
     "PLAYER_REGEN_ENABLED", "EQUIPMENT_SETS_CHANGED", "MAIL_SHOW", "MAIL_CLOSED", "BANKFRAME_OPENED",
     "BANKFRAME_CLOSED", "GET_ITEM_INFO_RECEIVED" }
+local READY_EVENTS = { "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED" }
 local RELAYOUT_KEYS = { barMode = true, mainFree = true, goldSize = true, freeSize = true, bagCountSize = true,
     specialtyColors = true, reagentColor = true, ammoColor = true, soulColor = true, otherColor = true, columns = true, reagentSection = true, keyringSection = true, categories = true,
     layout = true, foldEmpty = true, fillTopDown = true, markLevel = true, markBound = true, markJunk = true,
@@ -61,7 +62,7 @@ local MINE = {}
 for _, bag in ipairs(ALL_BAGS) do MINE[bag] = true end
 MINE[C.KEYRING] = true
 
-local window, content, events, search, bar, viewButton, flyout, flyoutView, view
+local window, content, events, search, bar, viewButton, flyout, flyoutView, view, listener
 local actions, sellJunk, moveMatches, firstTitleButton, titleNeed
 local queued, relayout, sizes, dirty, barBags = false, false, {}, {}, {}
 local only, expanded
@@ -507,6 +508,26 @@ local function Build()
     own.LevelFont = Button.LevelFont
     Shared.Bags.AddOwn(own)
     PaintViewButton()
+end
+
+local function Ready()
+    if InCombatLockdown() then return end
+    if not window then Build() end
+    for _, bag in ipairs(ALL_BAGS) do Grid.Ready(content, bag) end
+    Grid.Ready(flyout, C.KEYRING)
+end
+
+function Window.Apply(on)
+    if on then
+        if not listener then
+            listener = CreateFrame("Frame")
+            listener:SetScript("OnEvent", Ready)
+        end
+        for _, name in ipairs(READY_EVENTS) do listener:RegisterEvent(name) end
+        Ready()
+    elseif listener then
+        listener:UnregisterAllEvents()
+    end
 end
 
 function Window.IsShown()
