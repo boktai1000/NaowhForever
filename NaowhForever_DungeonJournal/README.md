@@ -907,6 +907,8 @@ in the pull request it opens.
 - What a character keeps is saved under its GUID (first names are not unique on Forever),
   account-wide and outside every profile, so a profile switch or an exported profile never
   carries it.
+- My Class Only goes by the classes an item is locked to (Shared's `ClassLocks`) as well as its armor or
+  weapon type: a Paladin can wear plate, yet not the Warrior's raid set, and a tier token has no type.
 - A recipe's subclass maps to its profession's skill line as `GetProfessionInfo` names it
   (`RECIPE_SKILL`); a book (0) is no profession's and is listed whatever yours are. A cosmetic
   item is armor subclass 5.
@@ -931,7 +933,9 @@ in the pull request it opens.
   never closed by it, so the quest panel has no warning to show.
 - A quest Forever does not offer yet (`QuestUnavailable`: Attunement to the Core and Blackhand's
   Command, whose raids are not open) is listed grey and last as not offered, as a closed quest is, and
-  counted in neither the dungeon's quests nor its progress, with or without Quest Help.
+  counted in neither the dungeon's quests nor its progress, with or without Quest Help. Hide
+  Unavailable Quests (`hideUnavailable`, off by default) leaves it out the same way as an
+  unconfirmed one, so it is back once it is in the log or off the list.
 - A quest that needs a profession (`QuestSkill`) names it and its rank on its hover card, green once
   your skill reaches it and red until then; the skill is read from `GetProfessionInfo` on hover.
 - Breadcrumb Quests (`showBreadcrumbs`, off by default) folds a dungeon's breadcrumbs under its
@@ -1184,9 +1188,11 @@ in the pull request it opens.
   boss splits no full clear could beat.
 - A run is compared against the bests saved when it started (`vs`), so a new best on the way does not
   turn its own deltas to zero. Reset drops the run and keeps nothing; while it is running it asks first.
-- The run is saved, so it carries on past a reload, a death or a disconnect. The panel shows inside a
-  raid and while a run is going; closing it keeps it closed until you next zone into a raid. In a raid
-  other than the one a finished run was in, it shows that raid's bests instead of the old run.
+- The run is saved, so it carries on past a reload, a death or a disconnect. The panel shows inside
+  Hyjal Summit, the raid people speedrun, or in every raid with Show in Every Raid on, and while a run is
+  going, except in another raid than the run's (a run finished in one stays up until you leave);
+  closing it keeps it closed until you next zone into a raid it opens in, or turn Show in Every Raid on. In a
+  raid other than the one a finished run was in, it shows that raid's bests instead of the old run.
 - The panel updates its clock from a one-second ticker while a run is visible and active. The saved
   start time keeps it accurate across reloads. Boss rows redraw on kills, controls and settings changes.
 - Raid Tools > Speedrun Splits uses the same clock, progress bar and rows for its running and

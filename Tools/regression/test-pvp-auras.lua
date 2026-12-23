@@ -161,13 +161,12 @@ local function Fixture(qol, pvp)
     env.C_DurationUtil = { CreateDurationTextBinding = function() return env.binding end }
     env.durations, env.cooldowns = {}, {}
     env.C_ActionBar = { GetActionCooldownDuration = function(slot) return env.durations[slot] end,
-        GetActionCooldown = function(slot) return env.cooldowns[slot] end }
-    env.GetActionTexture = function(slot) return 1000 + slot end
+        GetActionCooldown = function(slot) return env.cooldowns[slot] end,
+        GetActionTexture = function(slot) return 1000 + slot end, GetActionText = none }
     env.GetActionInfo = function(slot) return "spell", 2000 + slot end
     env.C_Spell = { GetSpellName = function(id) return "Spell " .. id end }
     env.C_Item = { GetItemNameByID = none }
     env.GetMacroSpell = none
-    env.GetActionText = none
     env.absorbs, env.hasTarget, env.hasFocus = {}, true, false
     env.focusName, env.focusClass = "Kalerith", "MAGE"
     env.UnitExists = function(unit)

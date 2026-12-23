@@ -16,6 +16,7 @@ local HIDDEN, FAVOURITES = "marketSellHidden", "marketSellFavourites"
 local PERCENT = 100
 local OUTLIER_SHARE, OUTLIER_QUANTITY = 0.7, 0.1
 local POSTS = "marketPosts"
+local QUANTITIES = "marketQuantities"
 local POSTS_KEEP, POSTS_ITEMS = 10, 500
 local POST_SAME, POST_PARTS, POST_TIME = "%.0f:%d:%d:", "^(%d+):(%d+):(%d+):(%d+)$", "(%d+)$"
 local FIXED_UNDERCUTS = { silver = true, amount = true }
@@ -349,6 +350,12 @@ function Sell.PriceAt(entry, i)
     priceSet[entry.key] = row.quantity > row.own and Floor(entry, row.price - Undercut(entry, row.price)) or row.price
 end
 
+local function Remembered(entry)
+    if Limit(entry) or not (Market.Tools and Market.Tools()) then return end
+    local saved = Market.HouseData(QUANTITIES)
+    return saved and saved[entry.itemID]
+end
+
 function Sell.QuantityClass(entry)
     return QuantityClass(entry)
 end
@@ -360,6 +367,7 @@ end
 function Sell.SetDefaultQuantity(entry, quantity)
     S.Set(QuantityType(entry).quantity, quantity)
     quantitySet[entry.key] = nil
+    if Remembered(entry) then Market.HouseData(QUANTITIES)[entry.itemID] = nil end
 end
 
 function Sell.QuantityNumber(entry)
@@ -371,15 +379,14 @@ function Sell.SetQuantityNumber(entry, number)
     Sell.SetDefaultQuantity(entry, number)
 end
 
-function Sell.QuantityTyped(entry)
-    return quantitySet[entry.key] ~= nil
+function Sell.OwnQuantity(entry)
+    return quantitySet[entry.key] or Remembered(entry)
 end
 
 function Sell.Quantity(entry)
     local limit = Limit(entry)
     if limit then return math.min(quantitySet[entry.key] or limit, limit) end
-    local saved = Market.Tools and Market.Tools() and Market.HouseData("marketQuantities")
-    local quantity = quantitySet[entry.key] or saved and saved[entry.itemID] or Sell.DefaultQuantity(entry)
+    local quantity = Sell.OwnQuantity(entry) or Sell.DefaultQuantity(entry)
     if quantity == 0 then quantity = entry.count end
     return math.min(quantity, entry.count)
 end

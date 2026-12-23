@@ -212,7 +212,7 @@ local function Fixture()
             local enchant = state.enchants and state.enchants[slot]
             return enchant and "|Hitem:" .. id .. ":" .. enchant .. ":|h[Item]|h" or links[id]
         end,
-        IsPlayerSpell = function(spell) return spell == state.known end,
+        C_SpellBook = { IsSpellKnown = function(spell) return spell == state.known end },
         -- With state.enchantLine, an item link's tooltip carries that permanent enchant line.
         C_TooltipInfo = { GetHyperlink = function()
             return { lines = { { type = 1, leftText = "Item" }, state.enchantLine
@@ -313,7 +313,6 @@ local function Fixture()
     for _, path in ipairs(TocFiles("^NaowhForever_BiS/StatWeights/.*%.lua$")) do files[#files + 1] = path end
     for _, path in ipairs(TocFiles("^NaowhForever_BiS/BiS/.*%.lua$")) do files[#files + 1] = path end
     files[#files + 1] = "NaowhForever_BiSData/BiS.lua"
-    files[#files + 1] = "NaowhForever_BiSData/ClassLocks.lua"
     Load(files, env)
     ns.ContextMenu = NOTHING
     ns.Shared.ItemFacts = {}

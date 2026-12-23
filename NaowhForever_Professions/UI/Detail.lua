@@ -340,7 +340,7 @@ function Detail.Render()
         win.createAll.count = math.min(win.createAll.count, 1)
         win.qty:SetText("1")
     end
-    if P.SyncBlizzardCreate then P.SyncBlizzardCreate() end
+    if P.EnableBlizzardCreate then P.EnableBlizzardCreate() end
     d.reagentsLabel:ClearAllPoints()
     d.reagentsLabel:SetPoint("TOPLEFT", d.desc, "BOTTOMLEFT", 0, -REAGENTS_GAP - sold - slot)
     if W.orders then

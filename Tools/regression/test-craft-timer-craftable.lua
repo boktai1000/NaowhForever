@@ -9,7 +9,8 @@ local function check(label, value) assert(value, label); checks = checks + 1 end
 local RECIPE = 3946
 local boot, bar, events, craftHook, enchantHook, settingHook, stopHook, unlockHook, lockHook, saveHook
 local later = {}
-local casting
+local casting, castStart
+local castTime = 5
 local craftable = 0
 local now = 100
 
@@ -66,7 +67,10 @@ local env = setmetatable({
     CreateFrame = Frame,
     GetTime = function() return now end,
     wipe = function(t) for k in pairs(t) do t[k] = nil end return t end,
-    UnitCastingInfo = function() if casting then return nil, nil, nil, nil, nil, nil, nil, nil, casting end end,
+    UnitCastingInfo = function()
+        if castStart then return nil, nil, nil, castStart * 1000, (castStart + castTime) * 1000 end
+        if casting then return nil, nil, nil, nil, nil, nil, nil, nil, casting end
+    end,
     C_Spell = { GetSpellInfo = function() return { name = "Solid Dynamite", castTime = 5000 } end },
     C_TradeSkillUI = { GetRecipeInfo = function() return { name = "Solid Dynamite", icon = 1 } end,
         StopRecipeRepeat = Noop },
@@ -150,6 +154,35 @@ check("the next pip is one craft and gap later", Near(bar.pips[2].x, 11.3 / 27.2
 craftable = 60
 craftHook(RECIPE, 60)
 check("a batch too long for its pips to read shows none", PipsShown() == 0)
+
+local function Left()
+    local minutes, seconds = bar.time.text:match("(%d+):(%d+)")
+    return minutes * 60 + seconds
+end
+local pauses, biggest, finish = { 0.1, 0.4, 0.2, 0.35 }, 0, nil
+local function Craft(craft)
+    castStart = now
+    events.OnEvent(events, "UNIT_SPELLCAST_START", "player", nil, RECIPE)
+    bar.OnUpdate(bar)
+    local expected = now + Left()
+    if finish then biggest = math.max(biggest, math.abs(expected - finish)) end
+    finish = expected
+    now = now + castTime
+    castStart = nil
+    events.OnEvent(events, "UNIT_SPELLCAST_SUCCEEDED", "player", nil, RECIPE)
+    now = now + pauses[craft % #pauses + 1]
+end
+craftable = 120
+craftHook(RECIPE, 120)
+for craft = 1, 119 do Craft(craft) end
+check("uneven pauses do not make a long batch's time jump", biggest <= 3)
+check("and it ends when the timer says", math.abs(finish - (now + 5)) <= 1)
+craftHook(RECIPE, 120)
+for craft = 1, 59 do Craft(craft) end
+castTime, finish = 4, nil
+for craft = 60, 61 do Craft(craft) end
+check("a cast time that changes mid-batch is not counted as a pause", math.abs(Left() - (59 * 4.27 + 4)) <= 3)
+castTime = 5
 
 local function RunLater()
     local due = later

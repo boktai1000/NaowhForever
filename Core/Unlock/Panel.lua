@@ -1,4 +1,4 @@
--- Panel.lua: the HUD Editor's Elements panel: every element, to find and lock.
+-- Panel.lua: the HUD Editor's Elements panel: every element, to find, hide for the session or lock.
 local ns = _G.NaowhForever
 local T = ns.THEME
 local UI = ns.UI
@@ -7,7 +7,7 @@ local H = ns.HudEditor
 local placement = H.placement
 local Marks, IsLocked = H.Marks, H.IsLocked
 local Refresh, PaintMarks = H.Refresh, H.PaintMarks
-local GroupOf, Filtered = H.GroupOf, H.Filtered
+local GroupOf, InView = H.GroupOf, H.InView
 
 local C = H.C
 local PANEL_W, PANEL_PAD, PANEL_HEAD = 248, 12, 40
@@ -22,6 +22,8 @@ local GROUP_TITLE_DROP = 6
 local FOREVER = { groupH = 26, groupGap = 2, groupSize = 12, icon = 16, iconOff = 0.75, countRoom = 76 }
 local PANEL_NAME = "NaowhForeverHudElements"
 local TEXT_TITLE = ns.L("Elements")
+local TEXT_HIDE = ns.L("Hide until the HUD Editor closes")
+local TEXT_SHOW = ns.L("Show in the HUD Editor")
 local TEXT_FIND = ns.L("Find an element")
 local TEXT_LOCK, TEXT_UNLOCK = ns.L("Lock in place"), ns.L("Unlock")
 
@@ -40,7 +42,7 @@ local function PanelList()
     local filter = ns.Lower(panel.search:GetText())
     local groups, byName = {}, {}
     for _, item in ipairs(placement.items) do
-        if item.handle:IsShown() and not Filtered(item) and Matches(item, filter) then
+        if item.handle:IsShown() and InView(item) and Matches(item, filter) then
             local name = GroupOf(item)
             local group = byName[name]
             if not group then
@@ -64,9 +66,20 @@ local function ToggleMark(key, item)
     RefreshPanel()
 end
 
+local function ToggleVisibility(button)
+    local item = button.row.item
+    if not item or not placement.active or placement.dragging or InCombatLockdown() then return end
+    if item.selected then UI.ClearMoverSelection() end
+    item.hovered = false
+    local hidden = placement.sessionHidden
+    hidden[item.label] = not hidden[item.label] or nil
+    H.Fade(item, H.Filtered(item))
+    Refresh(item)
+end
+
 local function RowEnter(row)
     local item = row.item
-    if item then
+    if item and not H.Filtered(item) then
         item.hovered = true
         Refresh(item)
     end
@@ -108,9 +121,12 @@ local function NewRow(child)
     row.mark:SetWidth(C.MOVER_STRIP)
     row.lock = RowIcon(row, St.LOCK, TEXT_LOCK, function() ToggleMark("locked", row.item) end)
     row.lock:SetPoint("RIGHT", -PANEL_PAD, 0)
+    row.eye = RowIcon(row, St.EYE, TEXT_HIDE, ToggleVisibility)
+    row.eye.row = row
+    row.eye:SetPoint("RIGHT", row.lock, "LEFT", -ROW_ICON_GAP, 0)
     row.label = ns.Font(row, ROW_TEXT_SIZE)
     row.label:SetPoint("LEFT", PANEL_PAD, 0)
-    row.label:SetPoint("RIGHT", row.lock, "LEFT", -ROW_ICON_GAP, 0)
+    row.label:SetPoint("RIGHT", row.eye, "LEFT", -ROW_ICON_GAP, 0)
     row.label:SetJustifyH("LEFT")
     row.label:SetWordWrap(false)
     row:SetScript("OnClick", RowClicked)
@@ -123,7 +139,13 @@ local function PaintRow(row, item)
     local locked, picked = IsLocked(item), item.selected == true
     row.item = item
     row.label:SetText(ns.L(item.label))
-    row.label:SetTextColor(T.fg.r, T.fg.g, T.fg.b, 1)
+    local hidden = placement.sessionHidden[item.label]
+    local fg = hidden and T.muted or T.fg
+    row.label:SetTextColor(fg.r, fg.g, fg.b, 1)
+    row.eye.tip = hidden and TEXT_SHOW or TEXT_HIDE
+    row.eye.icon:SetTexture(hidden and ns.Shared.Style.EYE_OFF or ns.Shared.Style.EYE, nil, nil, "TRILINEAR")
+    local eye = hidden and T.accent or T.muted
+    row.eye.icon:SetVertexColor(eye.r, eye.g, eye.b, 1)
     local off = ns.foreverSkin and FOREVER.iconOff or ROW_OFF_ALPHA
     row.fill:SetShown(picked)
     row.mark:SetShown(picked and not ns.foreverSkin)

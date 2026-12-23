@@ -67,7 +67,7 @@ end
 local function Fixture(class, level, sources, journal, dualWield)
     local list = Dungeons()
     local settings = { bisPvP = true }
-    local ns = { LoadOnFirstUse = function() end, L = dofile("Tools/regression/locale_stub.lua").L, Upper = string.upper, Lower = string.lower, BiSData = { sources = sources or {}, specs = {} }, BiSLeveling = { specs = {}, sources = {} }, BiSCrafts = {}, BiSClassQuests = {}, BiSWorldDrops = {}, BiSQuestLevels = {}, BiSClassLocks = {}, BiSSpots = {}, BiSOtherSide = {}, BiSSellerSide = {}, QoLSettings = { Get = function(key) return settings[key] end },
+    local ns = { LoadOnFirstUse = function() end, L = dofile("Tools/regression/locale_stub.lua").L, Upper = string.upper, Lower = string.lower, BiSData = { sources = sources or {}, specs = {} }, BiSLeveling = { specs = {}, sources = {} }, BiSCrafts = {}, BiSClassQuests = {}, BiSWorldDrops = {}, BiSQuestLevels = {}, BiSSpots = {}, BiSOtherSide = {}, BiSSellerSide = {}, QoLSettings = { Get = function(key) return settings[key] end },
         Journal = journal ~= false and { Items = FACTS, Dungeons = function() return list end } or nil }
     local env = Env(ns, class, level, dualWield)
     ns.StatWeights = dofile("Tools/regression/plan_stub.lua")(env)
@@ -198,15 +198,15 @@ end)
 Case("gear locked to other classes is never offered, picked or loaded", function()
     local m = Fixture("ROGUE", 50)
     m.ns.BiSWorldDrops = { [20] = { 4, 2, 57, 52, 4 }, [21] = { 4, 2, 57, 52, 4 } }
-    m.ns.BiSClassLocks = { [20] = 1024, [21] = 1032 }
+    m.ns.Shared.ClassLocks = { [20] = 1024, [21] = 1032 }
     assert(m.R.OtherClass(20) and not m.R.OtherClass(21), "a druid's leather, one for druids and rogues")
     assert(List(m.R.WorldDrops(1, {}, true)) == "21", List(m.R.WorldDrops(1, {}, true)))
     local spec = { key = "rogue", class = "ROGUE", slots = { [1] = { 20, 21 } }, raid = { [1] = { 20, 21 } } }
     m.ns.BiSData.specs[1] = spec
     assert(List(m.R.Candidates(1, spec)) == "21", "nor from the rankings")
     assert((m.R.Raid("rogue"))[1] == 21, "nor a ready-made list")
-    Load({ "NaowhForever_BiSData/ClassLocks.lua" }, m.env)
-    assert(m.ns.BiSClassLocks[280902] == 1, "the Warrior's Breastplate of Glory")
+    Load({ "Shared/Data/ClassLocks.lua" }, m.env)
+    assert(m.ns.Shared.ClassLocks[280902] == 1, "the Warrior's Breastplate of Glory")
 end)
 
 Case("world drops are offered as drops are, with World drop for a source", function()
@@ -480,7 +480,7 @@ for _, id in ipairs({ 5821, 263435, 263436, 270039, 270046, 272996, 276727, 2772
 Case("every ranked item, Raid and pre-raid lists included, has a source, from the Journal's dungeons or wowsrc", function()
     local dungeons = {}
     local ns = { LoadOnFirstUse = function() end, L = dofile("Tools/regression/locale_stub.lua").L, Upper = string.upper, Lower = string.lower, QoLSettings = {}, Shared = {},
-        BiSLeveling = { specs = {}, sources = {} }, BiSCrafts = {}, BiSClassQuests = {}, BiSWorldDrops = {}, BiSQuestLevels = {}, BiSClassLocks = {}, Journal = {
+        BiSLeveling = { specs = {}, sources = {} }, BiSCrafts = {}, BiSClassQuests = {}, BiSWorldDrops = {}, BiSQuestLevels = {}, Journal = {
         AddDungeon = function(_, dungeon)
             dungeon.english = dungeon.name
             dungeons[#dungeons + 1] = dungeon

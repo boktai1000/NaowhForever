@@ -59,7 +59,8 @@ end
 function Frame:Show() self.shown = true end
 function Frame:Hide() self.shown = false end
 function Frame:IsShown() return self.shown == true end
-function Frame:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
+function Frame:SetPoint(_, relative, _, x, y) self.relative, self.x, self.y = relative, x, y end
+function Frame:SetShown(v) self.shown = v end
 function Frame:SetText(text) self.text = text end
 function Frame:GetUnboundedStringWidth() return 0 end
 local function NewFrame() return setmetatable({}, Frame) end
@@ -578,17 +579,31 @@ local function Part()
     function f.text.GetStringWidth() return 0 end
     return f
 end
-local bankWindow
+local bankWindow, bankSearch, bankArrow
+local bankBars = {}
 local buttonsBy = {}
-ns.Button = function(_, text) buttonsBy[text] = Part() return buttonsBy[text] end
+ns.Button = function(_, text, _, _, click)
+    local b = Part()
+    buttonsBy[text], b.click = b, click
+    return b
+end
 ns.UIScale = function() return 1 end
 ns.Shared.Bags = { AddOwn = function() end, OwnUpdated = function() end }
 ns.Shared.Style.SEARCH_H, ns.Shared.Style.BAR_GAP = 20, 4
 ns.Shared.Parts = { Window = function() bankWindow = Part() return bankWindow end, TitleBar = Part,
-    FooterBrand = function() end, FooterNote = Part, SearchBox = Part, HudFont = function() end }
+    FooterBrand = function() end, FooterNote = Part, SearchBox = function() bankSearch = Part() return bankSearch end, HudFont = function() end }
 setmetatable(ns.Shared.Style, { __index = function() return 20 end })
 B.BuySlots = { Wire = function() end }
-B.BagBar = { New = Part, Set = function() end, Paint = function() end, Width = function() return 0 end }
+B.BagBar = { New = function(_, pick)
+    local b = Part()
+    b.pick = pick
+    bankBars[#bankBars + 1] = b
+    return b
+end, AlignTitle = function() end, Arrow = function(_, _, click)
+    bankArrow = Part()
+    bankArrow.click = click
+    return bankArrow
+end, Set = function(b, list) b.list = list end, Paint = function() end, Width = function() return 0 end }
 B.Mover, B.Window, B.Themes.Paint = {}, {}, function() end
 B.Grid.Holder = function(_, bag) hidden[bag] = false end
 B.Grid.Hide = function(bag) hidden[bag] = true end
@@ -623,17 +638,53 @@ local function Update(...)
     bankEvents.scripts.OnEvent(bankEvents, "BAG_UPDATE_DELAYED")
     Flush()
 end
+do
+    local summary, row = bankBars[1], bankBars[2]
+    local buy, sort, switch = buttonsBy["Buy Slots"], buttonsBy["Sort"], buttonsBy["Account"]
+    local free, total = summary.free()
+    Check("bank starts collapsed with free and total slots", free == 4 and total == 8 and not row.shown
+        and summary.list[1] == C.BAG_TOGGLE and bankSearch.relative == bankArrow)
+    Check("no missing account button gap", buy.shown and buy.relative == sort)
+    bankSearch:SetText("linen")
+    bankArrow.click()
+    Check("arrow exposes bank slots to the left and preserves search", row.shown and #row.list == 2
+        and row.relative == bankArrow and bankSearch.relative == row and bankSearch.text == "linen")
+    row.pick(BANK_2, "bank")
+    Check("an empty bag cannot filter away the entire bank", not row.only)
+    row.pick(BANK_1, "bank")
+    Check("equipped bank bag can be selected", row.only == BANK_1)
+    summary.pick(C.BAG_TOGGLE, "toggle")
+    Check("summary collapses and clears the bag filter", not row.shown and not row.only and bankSearch.relative == bankArrow)
+    env.C_Bank.CanViewBank = function() return true end
+    B.BankWindow.Relayout()
+    Check("buy sits beside the account switch when available", switch.shown and buy.relative == switch)
+    switch.click()
+    Check("account bank counts only purchased tabs", B.BankWindow.Account() and select(2, summary.free()) == 0)
+    Check("no empty expander with zero account tabs", not bankArrow.shown and bankSearch.relative == summary)
+    env.C_Bank.CanViewBank = function() return false end
+    B.BankWindow.Relayout()
+    Check("losing account access returns to the character bank", not B.BankWindow.Account()
+        and buy.relative == sort and bankArrow.shown and select(2, summary.free()) == 8)
+    env.C_Bank.FetchPurchasedBankTabData = function() return { { ID = BANK_1 }, { ID = BANK_2 } } end
+    bankEvents.scripts.OnEvent(bankEvents, "BANK_TABS_CHANGED")
+    Flush()
+    Check("all slots bought hides the purchase button", not buy.shown and not switch.shown)
+end
 buttons[BANK_2] = nil
 bags[BANK_2].size = 4
 Update(BANK_2)
+Check("bag changes refresh capacity", select(2, bankBars[1].free()) == 12)
 Check("a bank bag put in an empty slot is drawn", buttons[BANK_2] ~= nil and #buttons[BANK_2] == 4
     and hidden[BANK_2] == false)
 local tall = buttons[BANK_2] and buttons[BANK_2][1].stamp
 bags[BANK_2].size = 2
 Update(BANK_2)
 Check("a smaller bank bag is laid out again", tall ~= nil and buttons[BANK_2][1].stamp ~= tall)
+bankArrow.click()
+bankBars[2].pick(BANK_2, "bank")
 bags[BANK_2].size = 0
 Update(BANK_2)
+Check("removing a selected bag clears the filter", not bankBars[2].only)
 Check("and one taken out is hidden", hidden[BANK_2] == true)
 
 local function InBagOrder()

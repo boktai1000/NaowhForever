@@ -20,7 +20,7 @@ function Grid.Step()
     return S.Get("slotSize") + S.Get("spacing")
 end
 
-function Grid.Holder(parent, bag)
+local function HolderOf(parent, bag)
     local holder = holders[bag]
     if not holder then
         holder = CreateFrame("Frame", nil, parent)
@@ -29,6 +29,11 @@ function Grid.Holder(parent, bag)
         holders[bag] = holder
         buttons[bag] = {}
     end
+    return holder
+end
+
+function Grid.Holder(parent, bag)
+    local holder = HolderOf(parent, bag)
     holder:Show()
     return holder
 end
@@ -45,6 +50,11 @@ end
 
 function Grid.Size(bag)
     return GetContainerNumSlots(bag)
+end
+
+function Grid.Ready(parent, bag)
+    HolderOf(parent, bag)
+    for slot = #buttons[bag] + 1, Grid.Size(bag) do Grid.Slot(bag, slot):Hide() end
 end
 
 function Grid.Put(button, parent, left, top)

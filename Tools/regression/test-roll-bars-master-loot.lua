@@ -2,8 +2,9 @@
 -- loot history never names a winner, so the result row Roll Bars leaves after you pick waited out the
 -- roll's whole timer. "receives loot" for its item now finishes it with "Given to" (or the history's
 -- winner when it has one), and the game cancelling a roll you never picked cuts the wait to GRACE.
--- Picking closes the popup with that same cancel, so a roll you picked keeps waiting. Only the master
--- looter sees the rolls, so anyone else gets no result row at all. Frames here are
+-- Picking closes the popup with that same cancel, before or after RollOnLoot returns, so a roll you
+-- picked keeps waiting; the wait is the roll's own time, as Need's animation empties the popup's bar.
+-- Only the master looter sees the rolls, so anyone else gets no result row at all. Frames here are
 -- stubs: this does not emulate the game's renderer, chat or roll timing.
 local checks = 0
 local function check(label, value) assert(value, label); checks = checks + 1 end
@@ -113,7 +114,8 @@ local ns = {
 local LINK = "|Hitem:12640|h[Lionheart Helm]|h"
 local STATE = { NeedMainSpec = 0, NeedOffSpec = 1, Transmog = 2, Greed = 3, NoRoll = 4, Pass = 5 }
 local drop
-local timers = {}
+local timers, soon = {}, {}
+local cancelsInPick
 -- You are the master looter unless a check says otherwise.
 local loot = { method = 2, party = 0 }
 
@@ -152,7 +154,7 @@ for k, v in pairs({
     Item = { CreateFromItemLink = function() return { ContinueOnItemLoad = function() end } end },
     C_LootHistory = { GetAllEncounterInfos = function() return {} end,
         GetSortedInfoForDrop = function() return drop end },
-    C_Timer = { After = function(_, fn) fn() end, NewTimer = function(seconds, fn)
+    C_Timer = { After = function(_, fn) soon[#soon + 1] = fn end, NewTimer = function(seconds, fn)
         local t = { seconds = seconds, cancelled = false, fn = fn }
         t.Cancel = function() t.cancelled = true end
         timers[#timers + 1] = t
@@ -163,7 +165,8 @@ for k, v in pairs({
     UnitName = function() return "Glyalith" end,
     GetLootRollItemInfo = function() return "icon", "Lionheart Helm", 1, 4, true, true, true end,
     GetLootRollItemLink = function() return LINK end,
-    RollOnLoot = function() end,
+    GetTime = function() return 1000 end, GetLootRollTimeLeft = function() return 170 * 1000 end,
+    RollOnLoot = function(rollID) if cancelsInPick then cancelsInPick(rollID) end end,
     LibStub = function() return { PixelGlow_Stop = function() end, PixelGlow_Start = function() end } end,
     GroupLootFrame_SetupItemDisplay = function() end, GroupLootContainer_Update = function() end,
 }) do env[k] = v end
@@ -201,7 +204,15 @@ local function Pending(winner)
         winner = winner and { playerName = "Maela", playerClass = "PALADIN", roll = 87 } or nil,
         rollInfos = { { playerName = "Glyalith", playerClass = "WARRIOR", state = STATE.Greed, roll = 33 } } }
 end
-local function Send(event, ...) events.scripts.OnEvent(events, event, ...) end
+local function NextFrame()
+    local due = soon
+    soon = {}
+    for _, fn in ipairs(due) do fn() end
+end
+local function Send(event, ...)
+    events.scripts.OnEvent(events, event, ...)
+    NextFrame()
+end
 local function Result()
     for _, f in ipairs(frames) do
         if f.result and f:IsShown() then return f end
@@ -218,13 +229,16 @@ end
 local function Pick()
     Flush()
     live:Show()
+    live.rollID = live.rollID + 1
     env.GroupLootFrame_SetupItemDisplay(live)
-    live.Timer.GetValue = function() return 170 * 1000 end
     Pending(false)
     Send("LOOT_HISTORY_UPDATE_DROP", 1, 2)
     env.RollOnLoot(live.rollID, 2)
-    live:Hide()
-    Send("CANCEL_LOOT_ROLL", live.rollID)
+    NextFrame()
+    if live:IsShown() then
+        live:Hide()
+        Send("CANCEL_LOOT_ROLL", live.rollID)
+    end
     return Result()
 end
 local function Won(r)
@@ -264,21 +278,41 @@ check("the history naming its winner after the loot line still shows the roll", 
 r = Pick()
 Send("CANCEL_LOOT_ROLL", 3)
 check("another roll cancelled changes nothing", Last().seconds == 175)
-Send("CANCEL_LOOT_ROLL", 7)
+Send("CANCEL_LOOT_ROLL", live.rollID)
 check("your own roll cancelled again: the row still waits on the timer", r and Last().seconds == 175)
+
+cancelsInPick = function(rollID)
+    events.scripts.OnEvent(events, "CANCEL_LOOT_ROLL", rollID)
+    live:Hide()
+end
+check("the cancel firing inside the pick, before the hook on it: the row waits on the timer",
+    Pick() and Last().seconds == 175)
+cancelsInPick = function(rollID)
+    live:Hide()
+    events.scripts.OnEvent(events, "CANCEL_LOOT_ROLL", rollID)
+end
+check("the same with Blizzard hiding the popup first", Pick() and Last().seconds == 175)
+cancelsInPick = nil
 
 Flush()
 live:Show()
+live.rollID = live.rollID + 1
+env.RollOnLoot(live.rollID, 2)
 env.GroupLootFrame_SetupItemDisplay(live)
-live.Timer.GetValue = function() return 170 * 1000 end
-local after = env.C_Timer.After
-env.C_Timer.After = function(_, fn) env.pending = fn end
-Send("CANCEL_LOOT_ROLL", 7)
-env.C_Timer.After = after
+live:Hide()
+Send("CANCEL_LOOT_ROLL", live.rollID)
+check("picked by another addon before the popup opened: the row waits on the timer",
+    Result() and Last().seconds == 175)
+
+Flush()
+live:Show()
+live.rollID = live.rollID + 1
+env.GroupLootFrame_SetupItemDisplay(live)
+events.scripts.OnEvent(events, "CANCEL_LOOT_ROLL", live.rollID)
 live:Hide()
 r = Result()
 check("handed out before you picked: Blizzard hides the popup after our handler", r and Last().seconds == 175)
-env.pending()
+NextFrame()
 check("the next frame's look cuts it to GRACE", Last().seconds == 5)
 
 loot.party = 1

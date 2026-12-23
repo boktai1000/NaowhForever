@@ -66,6 +66,7 @@ local function Fixture(opts)
     J.Settings = { Get = function(key)
         if key == "showBreadcrumbs" then return opts.crumbs == true end
         if key == "hideUnconfirmed" then return opts.hideUnconfirmed == true end
+        if key == "hideUnavailable" then return opts.hideUnavailable == true end
         if key == "showHiddenQuests" then return opts.showHidden == true end
         if stored[key] ~= nil then return stored[key] end
         return key == "questHelp" and opts.help == true
@@ -448,6 +449,26 @@ Case("Hide Unconfirmed Quests leaves an unconfirmed quest out of the list, count
     local Q3, _, _, J3 = Fixture({ extra = { unconfirmed }, hideUnconfirmed = true, on = { 960 } })
     Q, J = Q3, J3
     assert(Listed(), "still listed once it is in the log")
+end)
+
+Case("Hide Unavailable Quests leaves off only what Forever does not offer yet, until it is in the log", function()
+    local function Listed(opts)
+        opts.extra = { { 965, "Attunement", 20, "B", false, "Plain place", 1411, 30, 30 } }
+        local Q, _, _, J = Fixture(opts)
+        J.QuestUnavailable = { [965] = true }
+        local list = Q.List(J.QuestData[1], {}, {})
+        local listed = false
+        for _, entry in ipairs(list) do listed = listed or entry.quest[1] == 965 end
+        return listed, #list, select(2, Q.Progress(J.QuestData[1])), Q
+    end
+    local listed, rows, total = Listed({})
+    assert(listed, "listed while the switch is off")
+    local hiddenListed, hiddenRows, hiddenTotal, Q = Listed({ hideUnavailable = true })
+    assert(not hiddenListed and hiddenRows == rows - 1, "left off alone while the switch is on")
+    assert(hiddenTotal == total, "it never counted, so progress stays as it was")
+    assert(#Q.PinQuests({ start = { 965 } }, {}, {}) == 0, "and off its map pin")
+    assert(not Listed({ hideUnavailable = true, showHidden = true }), "Show Hidden Quests is for the ones you hid")
+    assert(Listed({ hideUnavailable = true, on = { 965 } }), "still listed once it is in the log")
 end)
 
 Case("Hide Quest leaves a quest off until Show Hidden Quests lists it again", function()

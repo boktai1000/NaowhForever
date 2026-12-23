@@ -13,5 +13,4 @@ NaowhForever_BiSData/
   NaowhForever_BiSData.toc  its metadata (LoadOnDemand), and BiSData.xml
   BiSData.xml               every file, in load order
   BiS.lua                   ranked candidates per spec and item sources (ns.BiSData), generated
-  ClassLocks.lua            the classes each class-locked weapon and piece of armor is for (ns.BiSClassLocks), generated
 ```

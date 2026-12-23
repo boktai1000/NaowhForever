@@ -20,7 +20,7 @@ end
 
 local function SlotEntry(slot)
     local kind, id = GetActionInfo(slot)
-    if kind == "macro" then return MacroNamed(GetActionText(slot)) end
+    if kind == "macro" then return MacroNamed(C_ActionBar.GetActionText(slot)) end
     return CB.EntryOf(kind, id)
 end
 

@@ -2,7 +2,7 @@
 -- once (two part stacks too big to join trade places, as in game), and checks: part stacks merge or fill; a herb bag
 -- takes herbs first and never anything it refuses; the rest lands in order with empty slots last; the reagent bag
 -- only takes crafting reagents; ignored bags and locked items are left alone, as is an item the game holds locked;
--- ties in an order fall back to type then name; a move the game keeps refusing stops it with the item named; it
+-- Start From the Last Bag fills from the last slot back; ties in an order fall back to type then name; a move the game keeps refusing stops it with the item named; it
 -- refuses in combat; Undo puts it back.
 -- Run from the repo root: lua Tools/regression/test-bags-sorter.lua
 local checks = 0
@@ -255,5 +255,21 @@ Put(0, 1, 118, 3); Put(0, 2, 118, 5)
 Sorter.Run("bags", { 0, 1 })
 Run()
 Check("stacks of one item go biggest first", select(2, At(0, 1)) == 5 and select(2, At(0, 2)) == 3)
+
+for bag = 0, REAGENT_BAG do for slot = 1, bags[bag].size do Put(bag, slot, nil) end end
+Put(0, 1, 4865, 3); Put(0, 2, 2447, 5); Put(0, 3, 118, 2); Put(0, 4, 2488, 1); Put(1, 1, 118, 2); Put(REAGENT_BAG, 1, 6265, 1)
+values.sortFromEnd = true
+Sorter.Run("bags", { 0, 1, 2, REAGENT_BAG })
+values.sortFromEnd = nil
+Run()
+Check("Start From the Last Bag fills the last bag first, from its last slot, and leaves the first bag empty",
+    At(1, 4) == 118 and select(2, At(1, 4)) == 4 and At(1, 3) == 2488 and At(1, 2) == nil
+    and At(0, 1) == nil and At(0, 4) == nil)
+Check("special bags fill from their end too", At(2, 2) == 2447 and At(2, 1) == nil and At(REAGENT_BAG, 2) == 6265
+    and At(REAGENT_BAG, 1) == 4865)
+Sorter.Undo("bags")
+Run()
+Check("and Undo puts it back", At(0, 1) == 4865 and At(0, 2) == 2447 and At(0, 4) == 2488 and At(REAGENT_BAG, 1) == 6265
+    and At(1, 4) == nil)
 
 print(("PASS bags sorter: %d checks"):format(checks))

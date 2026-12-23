@@ -108,6 +108,13 @@ function Items.Facts(bag, slot)
     return Items.Fresh(f)
 end
 
+function Items.Waiting(id)
+    for _, f in pairs(facts) do
+        if f.id == id and not f.complete then return true end
+    end
+    return false
+end
+
 function Items.FromLink(link, count)
     local f = {}
     local id = C_Item.GetItemInfoInstant(link)

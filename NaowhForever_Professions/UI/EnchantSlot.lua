@@ -152,6 +152,8 @@ function EnchantSlot.Render(info, below)
     return SLOT_GAP + d.enchantTitle:GetStringHeight() + LABEL_GAP + SLOT
 end
 
+EnchantSlot.Valid = Valid
+
 -- The chosen item's location for this recipe, or nil to cast with the targeting cursor.
 function EnchantSlot.Location(recipeID)
     if not Valid(recipeID) then

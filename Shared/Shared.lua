@@ -14,7 +14,7 @@ local FULL_SCREEN_PIN_SCALE = 1.5
 local LAST_PIN_ORDER = 50
 local CTRL_KEYS = { LCTRL = true, RCTRL = true }
 
-local Shared = { Parts = {}, Kinds = {}, Items = {}, View = {}, MapPins = {} }
+local Shared = { Parts = {}, Kinds = {}, Items = {}, View = {}, MapPins = {}, ClassLocks = {} }
 ns.Shared = Shared
 
 local clickPins = {}

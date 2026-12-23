@@ -35,6 +35,7 @@ local env = {
     ProfessionsFrame = pf,
     DockTabs = function(on) calls[#calls + 1] = "tabs:" .. tostring(on) end,
     DockBook = function(on) calls[#calls + 1] = "book:" .. tostring(on) end,
+    RestoreScale = function() calls[#calls + 1] = "scale" end,
 }
 local fn = assert(loadstring(chunk))
 setfenv(fn, setmetatable(env, { __index = _G }))
@@ -51,7 +52,8 @@ Set(win)
 Deactivate()
 check("protected in combat the window is not hidden", win.shown)
 check("protected in combat the window goes transparent", win.alpha == 0)
-check("the book is still asked to undock (it waits for combat itself)", calls[#calls] == "book:false")
+check("the book is still asked to undock (it waits for combat itself)", calls[#calls - 1] == "book:false")
+check("and Blizzard's window gets its own scale back", calls[#calls] == "scale")
 
 win = Frame(false)
 Set(win)

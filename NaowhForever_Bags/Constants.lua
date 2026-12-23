@@ -13,6 +13,8 @@ ns.Bags.C = {
     MAX_COLUMNS = 24,
     KEYRING_COLUMNS = 4,
     BAR_SLOT = 30,
+    BAR_ARROW_W = 22,
+    BAG_PAD = 8,
     BAR_GAP = 4,
     TOOL_H = 30,
     BAG_ROW_H = 38,
@@ -42,7 +44,7 @@ ns.Bags.C = {
     MARK_SIZE = 11,
     MARK_IN = 2,
     MARK_ICON = 14,
-    ICON_ZOOM = 0.12,
+    ICON_ZOOM = 0.08,
     FISHING_POLE = 20,
     TOOLS = {
         [6948] = true, [5060] = true, [2901] = true, [6206] = true, [7005] = true, [12709] = true, [6256] = true,

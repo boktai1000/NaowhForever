@@ -19,6 +19,8 @@ Shared/
                      client loads it (Shared.ItemFacts), from Tools/build/journal.py: the Journal's loot,
                      the BiS List's levels and the Gear Score's best read it
     FactionItems.lua the same for the factions' rewards, added to it, from Tools/build/factions.py
+    ClassLocks.lua   the classes each class-locked item is for, a bit a class (Shared.ClassLocks), from
+                     Tools/build/class_locks.py: the BiS List and the Journal's My Class Only read it
     SameMaps.lua     the maps the game has under two IDs, each to the one whose data it reads
                      (Shared.SameMaps), from Tools/build/same_maps.py
     Replaced.lua     the classic items Forever replaced with its own, classic ID -> Forever's
@@ -505,6 +507,8 @@ What a comment in the code used to say, in short. The house rules behind it are 
   level, required level, quality }`, class 2 a weapon, subclass 0 no armor type, 6 a shield.
 - Rogues use one-hand axes on Forever, unlike classic: the game's SkillRaceClassInfo gives Axes
   (skill 44) to warriors and rogues (build 1.60.1.71091), and the weapon masters teach them One-Handed Axes.
+- `Shared.ClassLocks` starts empty in `Shared.lua`: the game finds a new file only when it starts, so after an
+  update and a `/reload` the Journal and the BiS List run without the locks instead of failing.
 - `Items.SlotsFor` returns shared tables: read them, never change them.
 - `Items.SlotName` names a slot in the player's language. The cloak slot's catalog key is
   "Back (slot)", because "Back" alone is also the Back button; `enUS.lua` gives it its English

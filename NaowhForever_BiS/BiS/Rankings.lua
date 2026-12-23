@@ -289,7 +289,7 @@ end
 
 function R.OtherClass(itemID)
     local quest = ns.BiSClassQuests[itemID]
-    local classes = ns.BiSClassLocks[itemID] or quest and quest[QUEST_CLASSES]
+    local classes = ns.Shared.ClassLocks[itemID] or quest and quest[QUEST_CLASSES]
     if not classes then return false end
     local classBit = 2 ^ (SW.ClassID() - 1)
     return math.floor(classes / classBit) % 2 == 0

@@ -117,6 +117,43 @@ Click("All")
 Check("All is all you carry again", Sell.Quantity(Sell.Focus()) == 200 and S.Get("sellQuantityTrade") == 0
     and S.Get("sellNumberTrade") == 40)
 
+S.Set("marketTools", true)
+local remembered = M.HouseData("marketQuantities", true)
+remembered[ORE], remembered[BAR] = 10, 5
+ore = Pick(ORE)
+Check("a remembered quantity is the item's own, so no chip is lit", Sell.Quantity(ore) == 10 and not Lit("All")
+    and not Lit("40") and not Lit("1"))
+Click("All")
+Check("a chip clicked forgets it", Sell.Quantity(ore) == 200 and remembered[ORE] == nil and Lit("All"))
+Check("and leaves other items' alone", Sell.Quantity(Pick(BAR)) == 5)
+
+Pick(POTION)
+Click("20", "RightButton")
+prompt = t.prompts[#t.prompts]
+remembered[POTION] = 3
+Pick(BAR)
+prompt.accept("25")
+Check("the prompt's number is for the item it was opened on, whatever is up by then", remembered[BAR] == 5
+    and remembered[POTION] == nil and S.Get("sellNumberConsumable") == 25 and S.Get("sellNumberTrade") == 40)
+
+M.Groups.Create("Ores")
+M.Groups.Set("Ores", "most", 50)
+M.Groups.Add(ORE, "Ores")
+remembered[ORE] = 10
+t.Fire("BAG_UPDATE_DELAYED")
+t.RunTimers()
+ore = Pick(ORE)
+Click("1")
+Check("under a group's limit, 50 less the 7 posted, a remembered quantity is not in use, and a chip keeps it",
+    Sell.Quantity(ore) == 43 and remembered[ORE] == 10)
+M.Groups.Delete("Ores")
+t.Fire("BAG_UPDATE_DELAYED")
+t.RunTimers()
+S.Set("marketTools", false)
+Pick(ORE)
+Click("All")
+Check("nor is it with Market Tools off", Sell.Quantity(Sell.Focus()) == 200 and remembered[ORE] == 10)
+
 local worth = Sell.Focus().worth
 Click("1")
 t.Fire("BAG_UPDATE_DELAYED")

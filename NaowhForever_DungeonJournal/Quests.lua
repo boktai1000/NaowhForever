@@ -164,6 +164,7 @@ end
 
 local function LeftOff(quest)
     if quest.unconfirmed and S.Get("hideUnconfirmed") then return true end
+    if J.QuestUnavailable[quest[ID]] and S.Get("hideUnavailable") then return true end
     return not S.Get("showHiddenQuests") and IsHidden(quest)
 end
 

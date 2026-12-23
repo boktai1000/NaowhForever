@@ -145,7 +145,7 @@ local function Build()
     symbols[#NAMES + 1] = Symbol(nil)
     divider = ns.Solid(bar, "ARTWORK", T.fg, DIVIDER_ALPHA)
     divider:SetWidth(1)
-    utilities[1] = Utility(TEXT_RC, TEXT_READY, TIP_READY, function() DoReadyCheck() end)
+    utilities[1] = Utility(TEXT_RC, TEXT_READY, TIP_READY, function() C_PartyInfo.DoReadyCheck() end)
     utilities[2] = Utility(TEXT_PULL_SHORT, TEXT_PULL, TIP_PULL, Pull)
     for _, b in ipairs(symbols) do
         b:SetScript("PostClick", function()

@@ -51,7 +51,7 @@ local function AddEnchant(spell, color)
         color.r, color.g, color.b, fg.r, fg.g, fg.b)
     local learn = LEARN[enchant.source]
     GameTooltip:AddLine(TEXT_ENCHANTING .. enchant.skill .. (learn and PLACE_DOT .. learn or ""), muted.r, muted.g, muted.b)
-    if IsPlayerSpell(spell) then GameTooltip:AddLine(TEXT_KNOWN, HAVE_RGB.r, HAVE_RGB.g, HAVE_RGB.b) end
+    if C_SpellBook.IsSpellKnown(spell) then GameTooltip:AddLine(TEXT_KNOWN, HAVE_RGB.r, HAVE_RGB.g, HAVE_RGB.b) end
 end
 
 local function Heading(text)

@@ -292,9 +292,18 @@ end
 local ah = Widget()
 ah.SearchBar = { SetSearchText = Noop, StartSearch = Noop }
 local professionsFrame = Widget()
-professionsFrame.CraftingPage = { CreateButton = Widget(), SchematicForm = {} }
+professionsFrame.CraftingPage = { CreateButton = Widget(), CreateAllButton = Widget(), SchematicForm = {} }
 function professionsFrame.CraftingPage.SchematicForm.GetRecipeInfo() return professionsFrame.CraftingPage.picked end
 function professionsFrame.CraftingPage.SelectRecipe(self, info) self.picked = info end
+function professionsFrame.CraftingPage.ValidateControls(self)
+    self.CreateButton.enabled, self.CreateAllButton.enabled = self.canCreate, self.canCreate
+    self.CreateMultipleInputBox.value = 1
+end
+professionsFrame.CraftingPage.CreateMultipleInputBox = {
+    value = 0,
+    GetValue = function(self) return self.value end,
+    SetValue = function(self, value) self.value = value end,
+}
 professionsFrame.CraftingPage.transaction = {
     GetEnchantAllocation = function(self) return self.enchantItem end,
     SetEnchantAllocation = function(self, item) self.enchantItem = item end,
@@ -328,6 +337,7 @@ ns = { LoadOnFirstUse = function() end, L = dofile("Tools/regression/locale_stub
         end
         return all["Player-1-SELF"]
     end, Style = dofile("Tools/regression/shared_style.lua"), Parts = { Logo = function(parent, page) logoPage = page; return Widget(parent) end,
+        ZoomGrip = function(window) window.resizeGrip = Widget(window) return window.resizeGrip end,
         Coins = function(copper) return "<coins " .. copper .. ">" end }, Settings = {
         Group = function() return {} end, Look = function() return {} end,
         Page = function() return { Window = Noop, Card = Noop } end } },
@@ -1194,8 +1204,42 @@ account.profRecipeCosts[vendorRecipe.recipe] = nil
 state.selectedID = otherRecipe.spell
 Redraw()
 check("a learned recipe no vendor sells shows no sellers", detail:IsShown() and not soldBy:IsShown())
+do
+    local page, slots = professionsFrame.CraftingPage, ns.Professions.EnchantSlots
+    check("picking a recipe here leaves Blizzard's selection alone", page.picked == nil)
+    local R = ns.Professions.Recipes
+    local craftable = R.Craftable
+    R.Craftable = function() return 0 end
+    page.canCreate = true
+    page:ValidateControls()
+    check("Blizzard's Create buttons are off without the materials, whatever its own recipe",
+        not page.CreateButton.enabled and not page.CreateAllButton.enabled)
+    R.Craftable = function() return 1 end
+    page.canCreate = false
+    page:ValidateControls()
+    check("Blizzard's Create button is on for a recipe you can make", page.CreateButton.enabled)
+    page.CreateButton.enabled = false
+    Redraw()
+    check("picking a recipe turns Blizzard's Create button on at once", page.CreateButton.enabled)
+    local location, asked = ns.Professions.EnchantSlot.Location, 0
+    ns.Professions.EnchantSlot.Location = function() asked = asked + 1 end
+    local kept = slots[otherRecipe.spell]
+    slots[otherRecipe.spell] = "wrist"
+    page:ValidateControls()
+    check("an enchant with no item chosen leaves Blizzard's Create button off", not page.CreateButton.enabled)
+    check("checking for a chosen item leaves the item picker open", asked == 0)
+    ns.Professions.EnchantSlot.Location = location
+    slots[otherRecipe.spell], R.Craftable = kept, craftable
+end
+professionsFrame.CraftingPage.CreateMultipleInputBox.value = 5
 professionsFrame.CraftingPage.CreateButton.hooks.PreClick[1]()
 check("Blizzard's Create button crafts the recipe picked here",
+    (professionsFrame.CraftingPage.picked or {}).recipeID == otherRecipe.spell)
+check("a macro's quantity survives the recipe change",
+    professionsFrame.CraftingPage.CreateMultipleInputBox.value == 5)
+professionsFrame.CraftingPage.picked = nil
+professionsFrame.CraftingPage.CreateAllButton.hooks.PreClick[1]()
+check("Blizzard's Create All button crafts the recipe picked here",
     (professionsFrame.CraftingPage.picked or {}).recipeID == otherRecipe.spell)
 do
     local transaction, slot = professionsFrame.CraftingPage.transaction, ns.Professions.EnchantSlot

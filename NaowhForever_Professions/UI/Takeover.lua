@@ -12,6 +12,8 @@ local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", 
 local FALLBACK_STRATA = "HIGH"
 local TABS_DROP, TAB_GAP = -60, 2
 local FIT_SLACK = 1
+local SCALE_SLACK = 0.001
+local ZOOM_KEY = "professions"
 local FLIP = { LEFT = "RIGHT", RIGHT = "LEFT", TOPLEFT = "TOPRIGHT", TOPRIGHT = "TOPLEFT",
     BOTTOMLEFT = "BOTTOMRIGHT", BOTTOMRIGHT = "BOTTOMLEFT" }
 local UNLEARN_GAP = 6
@@ -65,6 +67,7 @@ local bookCards = {}
 local outlines = setmetatable({}, { __mode = "k" })
 local tabLayers = {}
 local bookDocked, bookPending = false, nil
+local gameScale, ourScale
 local events = CreateFrame("Frame")
 
 local function On()
@@ -367,6 +370,36 @@ local function DockBook(on)
     P.BookStandIn.Hide()
 end
 
+local function ScaleBlizzard(scale)
+    local widget = getmetatable(ProfessionsFrame).__index
+    local ratio, points = ProfessionsFrame:GetScale() / scale, Points(ProfessionsFrame)
+    widget.SetScale(ProfessionsFrame, scale)
+    ProfessionsFrame:ClearAllPoints()
+    for _, pt in ipairs(points) do
+        widget.SetPoint(ProfessionsFrame, pt[1], pt[2], pt[3], pt[4] * ratio, pt[5] * ratio)
+    end
+end
+
+local function MatchScale(zoom)
+    win:SetScale(zoom)
+    local scale = ProfessionsFrame:GetScale()
+    if math.abs(scale - zoom) < SCALE_SLACK then return end
+    if not ourScale or math.abs(scale - ourScale) >= SCALE_SLACK then gameScale = scale end
+    ourScale = zoom
+    ScaleBlizzard(zoom)
+    if savedTabPoints then DockTabs(true) end
+end
+
+local function RestoreScale()
+    if not gameScale then return end
+    if InCombatLockdown() then
+        tabsPending = true
+        return
+    end
+    ScaleBlizzard(gameScale)
+    gameScale, ourScale = nil, nil
+end
+
 local function Deactivate()
     wipe(waiting)
     ns.ProfBagChanges = ns.ProfBagChanges + 1
@@ -378,6 +411,7 @@ local function Deactivate()
     if ProfessionsFrame and hooked then
         DockTabs(false)
         DockBook(false)
+        RestoreScale()
         ProfessionsFrame:SetAlpha(1)
     end
 end
@@ -392,14 +426,17 @@ end
 local Drag = {}
 
 function Drag.Follow()
-    local pos = S.Get("windowPos")
-    if not (win and win:IsShown() and pos) or Drag.moving then return end
+    local pos, zoom = S.Get("windowPos"), win and win.nfZoom
+    if not (win and win:IsShown() and (pos or zoom)) or Drag.moving then return end
     if InCombatLockdown() then
         Drag.pending = true
+        if zoom and not win:IsProtected() then win:SetScale(math.max(zoom, ProfessionsFrame:GetScale())) end
         return
     end
     Drag.pending = nil
-    local scale = win:GetEffectiveScale() / ProfessionsFrame:GetEffectiveScale()
+    if zoom then MatchScale(zoom) end
+    if not pos then return end
+    local scale = UIParent:GetEffectiveScale() / ProfessionsFrame:GetEffectiveScale()
     local x, y = pos.x * scale, pos.y * scale
     local eui = _G.EllesmereUIDB
     if type(eui) == "table" and eui.shifterEnabled then
@@ -416,8 +453,9 @@ function Drag.Place()
     win:SetPoint("TOPLEFT", ProfessionsFrame, "TOPLEFT", 0, 0)
 end
 
-function Drag.Save()
-    S.Set("windowPos", { x = win:GetLeft(), y = win:GetTop() })
+function Drag.Save(dx, dy)
+    local scale = win:GetScale()
+    S.Set("windowPos", { x = (win:GetLeft() + (dx or 0)) * scale, y = (win:GetTop() + (dy or 0)) * scale })
 end
 
 local function Stretch(frame, scale, left, right, bottom, top)
@@ -447,21 +485,26 @@ function Drag.Fit()
     end
     left, right, bottom, top = Stretch(ns.DockedShoppingList(), scale, left, right, bottom, top)
     if left == math.huge then return end
+    if win.nfZoom and not S.Get("windowPos") then left, right, bottom, top = Stretch(win, scale, left, right, bottom, top) end
     local screen = UIParent:GetEffectiveScale() / scale
     local dx = Shift(left, right, UIParent:GetWidth() * screen)
     local dy = Shift(bottom, top, UIParent:GetHeight() * screen)
     if math.abs(dx) < FIT_SLACK and math.abs(dy) < FIT_SLACK then return end
-    S.Set("windowPos", { x = winLeft + dx, y = winTop + dy })
+    Drag.Save(dx, dy)
     Drag.Follow()
+end
+
+function Drag.Detach()
+    local x, y = win:GetLeft(), win:GetTop()
+    win:ClearAllPoints()
+    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+    Drag.moving = true
 end
 
 local function OnDragStart(self)
     if InCombatLockdown() then return end
-    local x, y = self:GetLeft(), self:GetTop()
-    self:ClearAllPoints()
-    self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+    Drag.Detach()
     self:StartMoving()
-    Drag.moving = true
 end
 
 local function OnDragStop(self)
@@ -471,6 +514,24 @@ local function OnDragStop(self)
     Drag.Save()
     Drag.Follow()
     Drag.Fit()
+end
+
+local function OnGripUp()
+    if not Drag.zooming then return end
+    Drag.zooming = nil
+    OnDragStop(win)
+end
+
+local function BuildGrip()
+    local grip = ns.Shared.Parts.ZoomGrip(win, ZOOM_KEY)
+    local begin = grip:GetScript("OnMouseDown")
+    grip:SetScript("OnMouseDown", function(self, button)
+        Drag.Detach()
+        Drag.zooming = true
+        begin(self, button)
+    end)
+    grip:HookScript("OnMouseUp", OnGripUp)
+    grip:HookScript("OnHide", OnGripUp)
 end
 
 local function Lift()
@@ -567,6 +628,7 @@ local function FirstBuild(strata)
         for _, event in ipairs(CLICKS) do self:UnregisterEvent(event) end
     end)
     win:SetScript("OnEvent", OnClick)
+    BuildGrip()
     Drag.Place()
 end
 
@@ -584,6 +646,7 @@ local function Activate(mode)
     if not win then FirstBuild(pf:GetFrameStrata()) end
     pf:SetAlpha(0)
     win:SetAlpha(1)
+    win.resizeGrip:SetShown(not InCombatLockdown())
     local linked = mode == "linked"
     local orders = linked and not R.Alt()
     local width = orders and Style.WINDOW_W + Style.ORDER_W + Style.PAD or Style.WINDOW_W
@@ -685,6 +748,7 @@ local function OnBlizzardCreate()
     local info = win and win:IsShown() and R.SelectedInfo()
     if not info then return end
     local page = ProfessionsFrame.CraftingPage
+    local count = page.CreateMultipleInputBox:GetValue()
     local shown = page.SchematicForm:GetRecipeInfo()
     local changed = not (shown and shown.recipeID == info.recipeID)
     if changed then page:SelectRecipe(info) end
@@ -696,14 +760,29 @@ local function OnBlizzardCreate()
         transaction:SetEnchantAllocation(guid and Item:CreateFromItemGUID(guid))
         changed = true
     end
-    if changed and page.ValidateControls then page:ValidateControls() end
+    if not changed then return end
+    page:ValidateControls()
+    if count > 1 and not guid then page.CreateMultipleInputBox:SetValue(count) end
 end
 
-P.SyncBlizzardCreate = OnBlizzardCreate
+local function EnableBlizzardCreate()
+    if not hooked or W.linked or not (win and win:IsShown()) then return end
+    local info = R.SelectedInfo()
+    if not info then return end
+    local page = ProfessionsFrame.CraftingPage
+    local enchant = P.EnchantSlots[info.recipeID] ~= nil
+    local can = R.Craftable(info) > 0 and (not enchant or P.EnchantSlot.Valid(info.recipeID))
+    page.CreateButton:SetEnabled(can)
+    page.CreateAllButton:SetEnabled(can and not enchant and info.canCreateMultiple == true)
+end
+
+P.EnableBlizzardCreate = EnableBlizzardCreate
 
 local function HookBlizzard()
     hooked = true
     ProfessionsFrame.CraftingPage.CreateButton:HookScript("PreClick", OnBlizzardCreate)
+    ProfessionsFrame.CraftingPage.CreateAllButton:HookScript("PreClick", OnBlizzardCreate)
+    hooksecurefunc(ProfessionsFrame.CraftingPage, "ValidateControls", EnableBlizzardCreate)
     ProfessionsFrame:HookScript("OnShow", OnBlizzardShow)
     ProfessionsFrame:HookScript("OnHide", OnBlizzardHide)
     ProfessionsFrame:HookScript("OnSizeChanged", Queue)
@@ -734,10 +813,12 @@ local function OnEvent(_, event, name, loaded)
         if name ~= PROFESSIONS_ADDON then return end
         events:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_REGEN_DISABLED" then
+        if win then win.resizeGrip:Hide() end
         if Drag.moving and win:IsProtected() then OnDragStop(win) end
         if bookDocked then StandAside() end
         return
     elseif event == "PLAYER_REGEN_ENABLED" then
+        if win then win.resizeGrip:Show() end
         if tabsPending or bookPending ~= nil then
             if not On() then
                 events:UnregisterAllEvents()

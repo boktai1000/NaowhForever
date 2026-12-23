@@ -15,7 +15,8 @@ local TEXT_OFF_DETAIL = ns.L("Turn it on to use the Bags window.")
 local TEXT_ON = ns.L("Opens on your bag keys")
 local TEXT_ON_DETAIL = ns.L("Your bags and bank in one style, searchable and grouped by type.")
 local TEXT_COLUMNS = ns.L("%d columns")
-local BAR_MODES = { { always = "Always", hover = "Mouseover", hidden = "Hidden" }, { "always", "hover", "hidden" } }
+local GOLD_POSITION = { { bottom = "Bottom Right", header = "Header" }, { "bottom", "header" } }
+local BAR_MODES = { { always = "Always", hover = "Mouseover", hidden = "Collapsed" }, { "always", "hover", "hidden" } }
 local TEXT_RANGE = { 8, 18, 1 }
 local LAYOUTS = { { flow = "Flow", columns = "Columns", rows = "Rows" }, { "flow", "columns", "rows" } }
 local SORTERS = { { nf = "NF", blizzard = "The Game's" }, { "nf", "blizzard" } }
@@ -62,9 +63,10 @@ page:Card({
         { key = "columns", label = "Columns", slider = { B.C.MIN_COLUMNS, B.C.MAX_COLUMNS, 1 }, needs = Enabled, why = OFF,
           help = "Sets how many slots fit in a row." },
         { key = "barMode", label = "Bag Bar", choice = BAR_MODES, needs = Enabled, why = OFF,
-          help = "Hidden leaves one bag button that shows or hides your bag slots." },
+          help = "Use the arrow or free count to toggle the bags, or choose Mouseover to open them on hover." },
+        { key = "goldPosition", label = "Gold Position", choice = GOLD_POSITION, needs = Enabled, why = OFF },
         { key = "mainFree", label = "Main Bags Only", toggle = true, needs = Enabled, why = OFF,
-          help = "Exclude the reagent bag from the folded Empty count and free space in the footer." },
+          help = "Exclude the reagent bag from the folded Empty count and free space on the bag button." },
         { key = "reagentSection", label = "Show Reagent Bag", toggle = true, needs = Enabled, why = OFF,
           help = "Shows your reagent bag below your bags when they are in one grid." },
         { key = "keyringSection", label = "Show Keyring Button", toggle = true, needs = Enabled, why = OFF,
@@ -95,7 +97,7 @@ page:Card({
           help = "Set to zero for the default stack text size." },
         { key = "markSize", label = "Item Level and BoE Size", slider = TEXT_RANGE, needs = Enabled, why = OFF },
         { key = "cooldownSize", label = "Cooldown Text Size", slider = TEXT_RANGE, needs = Enabled, why = OFF },
-        { key = "goldSize", label = "Gold and Free Space Size", slider = TEXT_RANGE, needs = Enabled, why = OFF },
+        { key = "goldSize", label = "Gold Size", slider = TEXT_RANGE, needs = Enabled, why = OFF },
         { key = "freeSize", label = "Empty Count Size", slider = TEXT_RANGE, needs = Enabled, why = OFF },
         { key = "bagCountSize", label = "Bag Bar Count Size", slider = TEXT_RANGE, needs = Enabled, why = OFF },
         { key = "specialtyColors", label = "Color Special Bag Slots", toggle = true, needs = Enabled, why = OFF },
@@ -122,6 +124,8 @@ page:Card({
           help = "NF's sort merges stacks and fills special bags first; the game's uses Blizzard's order." },
         { key = "sortOrder", label = "Order", choice = ORDERS, needs = Enabled, why = OFF,
           help = "What NF's sort orders items by." },
+        { key = "sortFromEnd", label = "Start From the Last Bag", toggle = true, needs = Enabled, why = OFF,
+          help = "NF's sort fills your last bag first, so the empty slots end up in your first bags." },
         { key = "autoSort", label = "Sort on Close", toggle = true, needs = Enabled, why = OFF,
           help = "Sorts your bags each time you close the window, out of combat." },
     },

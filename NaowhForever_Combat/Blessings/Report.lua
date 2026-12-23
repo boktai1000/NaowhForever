@@ -84,6 +84,6 @@ function B.Report(channel)
     local lines = B.ReportLines()
     if not lines then return ns.Print(TEXT_NONE) end
     for _, line in ipairs(lines) do
-        if channel == "SELF" then ns.Print(line) else SendChatMessage(line, channel) end
+        if channel == "SELF" then ns.Print(line) else C_ChatInfo.SendChatMessage(line, channel) end
     end
 end

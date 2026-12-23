@@ -69,7 +69,6 @@ local function Build()
     group:SetClampedToScreen(true)
     group.mover = ns.UI.AttachMover(group, MOVER_LABEL, SavePosition, SETTINGS_PAGE, SETTINGS_CARD)
     ns.UI.SetMoverChoices(group.mover, choices)
-    ns.UI.SetMoverExtras(group.mover, function() return members end)
     group.mover:ClearAllPoints()
     group.mover:SetPoint("BOTTOM", group, "BOTTOM")
     Place()
@@ -80,10 +79,13 @@ local function SetUnlocked(on)
     if group then Layout() end
 end
 
+local function Members() return members end
+
 function ns.AlertStack(frame, order, name, page, card)
     if not group then Build() end
     frame.alertOrder = order
     members[#members + 1] = frame
+    ns.UI.SetMoverExtras(group.mover, Members)
     table.sort(members, ByOrder)
     choices[#choices + 1] = { name = name, page = page, feature = card, order = order }
     table.sort(choices, ChoiceOrder)

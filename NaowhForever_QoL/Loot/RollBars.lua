@@ -657,8 +657,6 @@ end
 
 local function Closed(f)
     if f:IsShown() then return end
-    local mine = picked[f.rollID]
-    picked[f.rollID] = nil
     local s = skins[f]
     local d = s and s.styled and s.data
     if not (d and Active() and S.Get("lootRollBarsWinner")) or SomeoneElseLoots() then return end
@@ -677,8 +675,7 @@ local function Closed(f)
     rs.copy = copy
     rs.time:SetText("")
     rs.drop, rs.who, rs.seq = s.drop, s.who, s.seq
-    -- Picking closes the popup with CANCEL_LOOT_ROLL too, so only a roll you never picked is cut short.
-    rs.rollID = not mine and f.rollID or nil
+    rs.rollID = f.rollID
     RollBars.SetRolls(r, s.who)
     WonLabel(r):SetText("")
     results[#results + 1] = r
@@ -686,7 +683,7 @@ local function Closed(f)
     if s.won then
         Finish(r, s.won)
     else
-        Expire(r, (f.Timer:GetValue() or 0) / MS + GRACE)
+        Expire(r, s.ends - GetTime() + GRACE)
     end
     s.won, s.drop = nil, nil
     Place()
@@ -772,8 +769,9 @@ local function Given(r, name)
     skins[r].given = not settled
 end
 
+-- Picking closes the popup with CANCEL_LOOT_ROLL too, so only a roll you never picked is cut short.
 local function Cancelled(rollID)
-    local r = Waiting(SameRoll, rollID)
+    local r = not picked[rollID] and Waiting(SameRoll, rollID)
     if r then Expire(r, GRACE) end
 end
 
@@ -815,7 +813,6 @@ local function OnEvent(_, event, encounterID, lootKey)
     end
     if event == "CANCEL_LOOT_ROLL" then
         if issecretvalue(encounterID) then return end
-        Cancelled(encounterID)
         C_Timer.After(0, function() Cancelled(encounterID) end)
         return
     end
@@ -902,6 +899,7 @@ local function OnSetup(f)
     local fresh = s.rollID ~= f.rollID
     if fresh then
         s.rollID, s.drop, s.who, s.won = f.rollID, nil, nil, nil
+        s.ends = GetTime() + (GetLootRollTimeLeft(f.rollID) or 0) / MS
         seq = seq + 1
         s.seq = seq
         if not warned and not S.Get("lootRollBarsEuiOff") and C_AddOns.IsAddOnLoaded(EUI_SKIN) then

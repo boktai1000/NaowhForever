@@ -150,6 +150,7 @@ for k, v in pairs({
     C_Timer = { After = function(_, fn) fn() end, NewTimer = function() return { Cancel = function() end } end },
     GetLootRollItemInfo = function() return "icon", "Lionheart Helm", 1, 4, true, true, true end,
     GetLootRollItemLink = function() return LINK end,
+    GetTime = function() return 0 end, GetLootRollTimeLeft = function() return 0 end,
     LibStub = function() return { PixelGlow_Stop = function() end, PixelGlow_Start = function() end } end,
     GroupLootFrame_SetupItemDisplay = function() end, GroupLootContainer_Update = function() end,
 }) do env[k] = v end

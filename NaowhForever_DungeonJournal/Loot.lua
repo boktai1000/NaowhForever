@@ -17,6 +17,7 @@ local J = ns.Journal
 local S = J.Settings
 local Refused = ns.Shared.Items.Refused
 local ClassCanUse = ns.Shared.Items.ClassCanUse
+local ClassLocks = ns.Shared.ClassLocks
 local BisSlotsFor = ns.Shared.Items.SlotsFor
 local IsBisItem = ns.IsBisItem
 local FACT = J.FACT
@@ -33,6 +34,7 @@ local RECIPE_SKILL = { [1] = 165, [2] = 197, [3] = 202, [4] = 164, [5] = 185, [6
 local _, playerClass = UnitClass("player")
 local lowerNames = {}
 local weights, power, weighedAt
+local classBit
 
 local function AddSkill(skills, index)
     if not index then return end
@@ -104,6 +106,11 @@ end
 local LevelFits = Loot.LevelFits
 
 function Loot.Usable(itemID)
+    local classes = ClassLocks[itemID]
+    if classes then
+        classBit = classBit or 2 ^ (select(3, UnitClass("player")) - 1)
+        if math.floor(classes / classBit) % 2 == 0 then return false end
+    end
     local facts = J.Facts(itemID)
     return facts == nil or ClassCanUse(playerClass, facts)
 end

@@ -167,7 +167,10 @@ NaowhForever_Market/
   beside it; others missed the one big window, so Full Window brings it back as a setting, off by default.
   The panel is anchored to the right edge of Blizzard's window, top to bottom, on its strata and
   scale, so it follows wherever the panel manager places it; Blizzard's frames are never anchored to it.
-- With the panel beside it, Blizzard's window is lifted to `HIGH` (`AH_STRATA`), the strata of The Market's
+- With Auctionator loaded, The Market leaves the auction house on its own layer and skips the paired
+  click raises. Auctionator's Shopping confirmation and price rows share the auction house as an ancestor.
+  Changing its layer can leave the rows over the confirmation buttons. Our dock follows the house's layer.
+- Otherwise, with the panel beside it, Blizzard's window is lifted to `HIGH` (`AH_STRATA`), the strata of The Market's
   and the Shopping List's free windows, so Shift + drag over unit frames and action bars keeps it on top. It
   gets its own strata back when The Market lets go of it, and under Full Window, which covers it one up.
 - Blizzard's own windows (the character pane, the spellbook) stay `MEDIUM`, so while the panel manager has one
@@ -1331,6 +1334,10 @@ NaowhForever_Market/
 - A quantity typed in the box is for that post only: the default stays, no chip is lit, and the next post of
   the item is back on the default. No quantity is ever more than you carry. Up Next's worth and the totals
   still count all of an item, since what is left stays in the queue.
+- Advice > Remember quantity (Market Tools) keeps a quantity for one item, over its type's default, so no chip is
+  lit for it either. A chip clicked for that item forgets it: the last choice made on the form is the one used.
+  While Market Tools is off, or a group's limits set the quantity, it is not in use and a chip leaves it alone.
+- The number chip's prompt keeps the item it was opened on, by key, since a post can bring up the next item meanwhile.
 - The chips sit on the form's label line, over the quantity box and right-aligned to the form, as
   `Parts.Pill`s. Beside the box they do not fit: the price boxes, the quantity box and "of N" leave under 130
   of the panel's 360 pixels, and a row of their own would cost Up Next a row.
@@ -1751,7 +1758,8 @@ The quantity chips on Sell:
 110. Right-click the number chip, type 40 and Save: the chip reads 40 and the quantity is 40. A potion's
      number chip still reads 20.
 111. Type 7 in the quantity box and post: 7 are posted, no chip is lit while it is typed, and the next ore
-     offers the default again.
+     offers the default again. With Market Tools on, Advice > Remember quantity 7 keeps 7 for that ore; clicking
+     All offers all of it again.
 112. The Market's settings, Selling: Default Quantity lists each type's default, and Reset puts them all back
      to All.
 

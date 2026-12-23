@@ -92,7 +92,7 @@ Other modules call in through `ns`: `ns.IsBisItem` (the Journal, Bag Space, the 
 | What | Where |
 | --- | --- |
 | A colour, a size, a font size, an icon | `View/Style.lua`, or `Shared/Style.lua` for the house look (the stars) |
-| What a class can wear or wield | `Rankings.lua`; gear locked to some classes, `python Tools/build/bis_class_locks.py` with each new build |
+| What a class can wear or wield | `Rankings.lua`; items locked to some classes, `python Tools/build/class_locks.py` with each new build |
 | A spec's ranking | `python Tools/build/bis_data.py` (daily in CI); MythicSim's picks before it and its trinket order, `python Tools/build/mythicsim_bis.py`, ForeverChanges' after it, `python Tools/build/foreverchanges_bis.py`, the pre-raid lists' votes, `python Tools/build/site_bis.py`, then `bis_data.py` |
 | A spec's gear at levels 30 to 60 (the Auto list's pool) | `python Tools/build/leveling_bis.py` |
 | The crafted gear the picker offers | `python Tools/build/bis_crafts.py`, after the Professions' recipe data changes |

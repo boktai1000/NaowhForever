@@ -58,7 +58,8 @@ end
 -- Every category page, composed with every module loaded.
 local drawn, moduleCards, total = {}, {}, 0
 for _, cat in ipairs(O.CATEGORIES) do
-    Check(#cat.pages >= 2 and #cat.pages <= 6, cat.name .. ": two to six pages")
+    local limit = cat.name == "Raid Tools" and 7 or 6
+    Check(#cat.pages >= 2 and #cat.pages <= limit, cat.name .. ": category page count")
     if cat.noOverview then
         Check(cat.tabs[1] == cat.pages[1] and cat.overview == cat.pages[1] and #cat.tabs == #cat.pages,
             cat.name .. ": no Overview; its first page opens first")
@@ -115,6 +116,9 @@ for _, mod in ipairs(O.MODULES) do
     if #mod.tabs > 0 then Check(O.NavPage(mod.name) ~= nil, mod.name .. ": its name opens its page") end
 end
 
+Check(O.NavPage("Raid Debuffs/Settings:bar") == "Raid Tools > Debuff Bar"
+    and O.NavPage("Raid Debuffs/Settings:debuffs") == "Raid Tools > Debuff Bar",
+    "the bar and its debuff picks share their own Raid Tools tab")
 Check(O.NavPage("Dungeon Journal/Journal:speedrunSplits") == "Raid Tools > Speedrun Splits",
     "the split timer's cog and mover open its Raid Tools tab")
 Check(O.NavPage("Raid Tools/Taunt Alerts:taunt") == "Raid Tools > Raid Cooldowns",

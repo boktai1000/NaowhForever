@@ -156,8 +156,8 @@ local function NewHeader(v)
     return header
 end
 
-function Layout.New(content, kind)
-    local v = { content = content, kind = kind, headers = {}, used = {}, groups = {}, claims = {}, bags = {},
+function Layout.New(content, kind, pad)
+    local v = { content = content, kind = kind, pad = pad or C.PAD, headers = {}, used = {}, groups = {}, claims = {}, bags = {},
         placed = {}, ranks = {} }
     views[#views + 1] = v
     return v
@@ -229,7 +229,7 @@ function Layout.Placed(v)
 end
 
 function Layout.Section(v, key, text, top)
-    Header(v, key, text, C.PAD, top, Grid.Width(C.MIN_SECTION))
+    Header(v, key, text, v.pad, top, Grid.Width(C.MIN_SECTION))
     return top + C.LABEL_H
 end
 
@@ -302,7 +302,7 @@ local function Fill(v, list, columns, top, cat)
     local n, down, step = #list, S.Get("fillTopDown"), Grid.Step()
     for i, button in ipairs(list) do
         local at = down and i - 1 or n - i
-        Place(v, button, C.PAD + (at % columns) * step, top + math.floor(at / columns) * step, cat)
+        Place(v, button, v.pad + (at % columns) * step, top + math.floor(at / columns) * step, cat)
     end
     return Grid.Height(math.ceil(n / columns))
 end
@@ -351,7 +351,7 @@ local function Shelve(v, id, list, columns, top)
     local text = Sections.Name(kind, id)
     local open = #list > 0 and not Sections.Folded(kind, id)
     if not open then text = FOLDED:format(text, #list) end
-    Header(v, KEY_SECTION .. id, text, C.PAD, top, Grid.Width(columns), id, STORES.sections)
+    Header(v, KEY_SECTION .. id, text, v.pad, top, Grid.Width(columns), id, STORES.sections)
     top = top + C.LABEL_H
     if not open then
         for _, button in ipairs(list) do
@@ -504,7 +504,7 @@ local function Flow(v, key, cat, text, list, columns, at, newRow)
     if at.x > 0 and (newRow or at.x + w > columns) then
         at.top, at.x, at.lineH = at.top + at.lineH + C.SECTION_GAP, 0, 0
     end
-    local left = C.PAD + at.x * Grid.Step()
+    local left = v.pad + at.x * Grid.Step()
     Header(v, key, Title(cat, text, list), left, at.top, Grid.Width(w), cat)
     if h > 0 then PlaceAll(v, list, w, left, at.top + C.LABEL_H, cat) end
     at.lineH = math.max(at.lineH, C.LABEL_H + h)
@@ -519,7 +519,7 @@ local function Stack(v, key, cat, text, list, columns, cols)
         if cols.tops[i] < cols.tops[pick] then pick = i end
     end
     local bw, h = Box(cat, list, w)
-    local left = C.PAD + (pick - 1) * (w + 1) * Grid.Step()
+    local left = v.pad + (pick - 1) * (w + 1) * Grid.Step()
     local top = cols.tops[pick]
     Header(v, key, Title(cat, text, list), left, top, Grid.Width(bw), cat)
     if h > 0 then PlaceAll(v, list, bw, left, top + C.LABEL_H, cat) end

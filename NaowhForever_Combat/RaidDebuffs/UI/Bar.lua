@@ -26,8 +26,8 @@ local cells, slots = {}, {}
 local events = CreateFrame("Frame")
 
 local function InitButton(button)
-    button.aura = true
     Icon.New(button)
+    button.aura = true
     button:SetIcon(button.icon)
     button:SetDurationCooldown(button.swipe)
     button:SetApplicationCount(button.countText)
@@ -72,7 +72,82 @@ local function Build()
     holder.mover = UI.AttachMover(holder, MOVER_LABEL, SavePosition, RD.PAGE, CARD)
 end
 
-local function PaintCell(cell, slot, size, x, y, corner)
+local fonts = {}
+
+local function FontPath(name)
+    return name and name ~= "" and UI.FontPath(name) or ns.UIFontPath()
+end
+
+local function TextSize(value, ratio)
+    if type(value) == "number" and value > 0 then return value end
+    return Icon.TextSize(ratio)
+end
+
+local function ResolveFonts()
+    fonts.timerFont = FontPath(S.Get("timerFont"))
+    fonts.stackFont = FontPath(S.Get("stackFont"))
+    fonts.timerSize = TextSize(S.Get("timerSize"), St.TIME_SIZE)
+    fonts.stackSize = TextSize(S.Get("stackSize"), St.COUNT_SIZE)
+end
+
+local function SetCountdownFont(slot)
+    local countdown = slot.swipe:GetCountdownFontString()
+    countdown:SetFont(fonts.timerFont, fonts.timerSize, St.OUTLINE)
+end
+
+local glowOptions, glowSize, glowAt
+
+local function GlowOptions(size, at)
+    if glowSize ~= size or glowAt ~= at then
+        local curve = C_CurveUtil.CreateColorCurve()
+        curve:SetType(Enum.LuaCurveType.Step)
+        curve:AddPoint(0, CreateColor(1, 1, 1, 1))
+        curve:AddPoint(at, CreateColor(1, 1, 1, 0))
+        local side = math.floor(size * St.GLOW_SCALE)
+        glowOptions = {
+            textFormat = { formatString = St.GLOW_MARKUP:format(side, side), components = {} },
+            textColor = { curve = curve, property = Enum.DurationTextBindingProperty.RemainingDuration },
+        }
+        glowSize, glowAt = size, at
+    end
+    return glowOptions
+end
+
+local function StyleText(slot, entry, size)
+    local steady = S.Get("warnGlow") and S.Get("warn") and S.Get("timer")
+    local glow = steady and (not S.Get("classGlow") or RD.MyClass(entry))
+    if slot.glowText and not glow then
+        slot.glowText:Hide()
+        slot.swipe:SetHideCountdownNumbers(true)
+    end
+    Icon.Style(slot, steady, glow, fonts)
+    slot.timeText:ClearAllPoints()
+    slot.timeText:SetPoint("CENTER")
+    local point, inset = S.Get("stackPoint"), St.TEXT_INSET
+    if not RD.STACK_POINTS[point] then point = "TOPRIGHT" end
+    local x = point:find("LEFT") and inset or point:find("RIGHT") and -inset or 0
+    local y = point:find("BOTTOM") and inset or point:find("TOP") and -inset or 0
+    slot.countText:ClearAllPoints()
+    slot.countText:SetPoint(point, x, y)
+    if not glow then return end
+    if not slot.glowText then
+        slot.glowText = slot:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        slot.glowText:SetPoint("CENTER")
+        slot.swipe:SetMinimumCountdownDuration(0)
+        slot.swipe:SetCountdownFormatter(Icon.Formatter())
+    end
+    slot.timeText:Hide()
+    slot.swipe:SetHideCountdownNumbers(false)
+    SetCountdownFont(slot)
+    slot.glowText:Show()
+    local options = GlowOptions(size, S.Get("warnAt"))
+    if slot.timerSignature ~= options then
+        slot.timerSignature = options
+        slot:SetDurationText(slot.glowText, options)
+    end
+end
+
+local function PaintCell(cell, slot, entry, size, x, y, corner)
     local lit = S.Get("highlightMissing") or S.Get("missingOnly")
     local edge = lit and MISSING_RGB or BLACK
     cell:SetSize(size, size)
@@ -81,15 +156,87 @@ local function PaintCell(cell, slot, size, x, y, corner)
     cell.icon:SetDesaturated(not lit)
     cell.icon:SetAlpha(lit and 1 or MISSING_ALPHA)
     cell.edge:SetColor(edge.r, edge.g, edge.b, 1)
-    Icon.Style(slot)
+    StyleText(slot, entry, size)
     slot.icon:SetDesaturated(lit)
     slot.icon:SetAlpha(lit and PRESENT_DIM or 1)
 end
 
-local missingOnly, pending
+local missingOnly, pending, byPlayer
+local ordered, casters, expires = {}, {}, {}
+local MAX_AURAS = 255
 
-local function SyncMissing()
+local spellsByID
+
+local function IndexSpells()
+    if spellsByID then return end
+    spellsByID = {}
+    for _, entry in ipairs(SPELLS) do
+        for id in pairs(entry.ids) do
+            local keys = spellsByID[id] or {}
+            keys[#keys + 1] = entry.key
+            spellsByID[id] = keys
+        end
+    end
+end
+
+local function ReadCasters()
+    for _, entry in ipairs(ordered) do
+        casters[entry.key], expires[entry.key] = nil, nil
+    end
+    if not UnitExists(UNIT) then return end
+    for i = 1, MAX_AURAS do
+        local aura = C_UnitAuras.GetAuraDataByIndex(UNIT, i, FILTER)
+        if issecretvalue(aura) then return false end
+        if not aura then break end
+        local id = aura.spellId
+        if issecretvalue(id) then return false end
+        local keys = spellsByID[id]
+        if keys then
+            local source, expiration = aura.sourceUnit, aura.expirationTime
+            if issecretvalue(expiration) then return false end
+            local name = not issecretvalue(source) and source and UnitName(source)
+            if issecretvalue(name) then name = nil end
+            for _, key in ipairs(keys) do
+                if not expires[key] or (expiration or 0) > expires[key] then
+                    expires[key] = expiration or 0
+                    casters[key] = name or nil
+                end
+            end
+        end
+    end
+end
+
+local function ByPlayer(a, b)
+    local first, second = casters[a.key], casters[b.key]
+    if first == second then return a.label < b.label end
+    if not first then return false end
+    return not second or first < second
+end
+
+local function Position(n, columns, left, size)
+    local step = size + ICON_GAP
+    return (left and -step or step) * (n % columns), -math.floor(n / columns) * step, left and "TOPRIGHT" or "TOPLEFT"
+end
+
+local function UpdatePlayers()
+    if not byPlayer or InCombatLockdown() or C_Secrets.ShouldAurasBeSecret() then return end
+    if ReadCasters() == false then return end
+    table.sort(ordered, ByPlayer)
+    local columns, left, size = math.max(1, S.Get("perRow")), S.Get("growLeft"), Icon.Size()
+    for i, entry in ipairs(ordered) do
+        local cell = cells[entry.key]
+        if cell.index ~= i then
+            local x, y, corner = Position(i - 1, columns, left, size)
+            cell:ClearAllPoints()
+            cell:SetPoint(corner, holder, corner, x, y)
+            cell.index = i
+        end
+    end
+end
+
+local function SyncAuras()
     pending = false
+    UpdatePlayers()
     if not missingOnly then return end
     if C_Secrets.ShouldAurasBeSecret() then
         container:SetAlpha(1)
@@ -103,28 +250,46 @@ local function SyncMissing()
 end
 
 local function QueueSync()
-    if not missingOnly or pending then return end
+    if not (missingOnly or byPlayer) or pending then return end
     pending = true
-    C_Timer.After(0, SyncMissing)
+    C_Timer.After(0, SyncAuras)
 end
 
 local function Layout()
+    ResolveFonts()
     local columns = math.max(1, S.Get("perRow"))
     local left = S.Get("growLeft")
     missingOnly = S.Get("missingOnly") and not unlocked
     container:SetAlpha(missingOnly and 0 or 1)
     local size, n = Icon.Size(), 0
+    local sort, first = S.Get("sortBy"), S.Get("firstSpell")
+    for i = #ordered, 1, -1 do ordered[i] = nil end
     for _, entry in ipairs(SPELLS) do
         local on = RD.Picked(entry)
         container:SetAuraSlotEnabled(entry.key, on)
         cells[entry.key]:SetShown(on)
         if on then
-            local step = size + ICON_GAP
-            cells[entry.key]:SetAlpha(1)
-            PaintCell(cells[entry.key], slots[entry.key], size, (left and -step or step) * (n % columns),
-                -math.floor(n / columns) * step, left and "TOPRIGHT" or "TOPLEFT")
             n = n + 1
+            ordered[n] = entry
         end
+    end
+    byPlayer = sort == "player" and n > 1
+    if byPlayer then IndexSpells() end
+    if sort == "class" or sort == "spell" then
+        table.sort(ordered, function(a, b)
+            if sort == "class" and a.group ~= b.group then return a.group < b.group end
+            if sort == "spell" and a.key ~= b.key then
+                if a.key == first then return true end
+                if b.key == first then return false end
+            end
+            return a.label < b.label
+        end)
+    end
+    for i, entry in ipairs(ordered) do
+        local cell = cells[entry.key]
+        cell.index = i
+        cell:SetAlpha(1)
+        PaintCell(cell, slots[entry.key], entry, size, Position(i - 1, columns, left, size))
     end
     n = math.max(n, 1)
     local rows, width = math.ceil(n / columns), math.min(n, columns)
@@ -155,7 +320,7 @@ end
 
 local function Hide()
     if not holder then return end
-    missingOnly = false
+    missingOnly, byPlayer = false, false
     container:SetEnabled(false)
     holder:Hide()
     holder.mover:Hide()
@@ -179,7 +344,8 @@ local function Apply()
     Place()
     container:SetEnabled(true)
     holder:Show()
-    if missingOnly then
+    if byPlayer then events:RegisterEvent("PLAYER_REGEN_ENABLED") end
+    if missingOnly or byPlayer then
         events:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
         events:RegisterUnitEvent("UNIT_AURA", UNIT)
         QueueSync()
@@ -196,10 +362,10 @@ end
 
 local function OnEvent(_, event)
     if event == "UNIT_AURA" then
-        if not C_Secrets.ShouldAurasBeSecret() then QueueSync() end
+        if (missingOnly or not InCombatLockdown()) and not C_Secrets.ShouldAurasBeSecret() then QueueSync() end
         return
     end
-    if event == "ADDON_RESTRICTION_STATE_CHANGED" and missingOnly then SyncMissing() end
+    if event == "ADDON_RESTRICTION_STATE_CHANGED" and missingOnly then SyncAuras() end
     if event == "PLAYER_TARGET_CHANGED" then
         container:UpdateAllAuras()
         QueueSync()
@@ -210,7 +376,16 @@ local function OnEvent(_, event)
 end
 
 local function OnSettingChanged(key)
-    if key ~= "pos" then Apply() end
+    if key == "pos" then return end
+    if not fonts[key] or not RD.On() or InCombatLockdown() or C_Secrets.ShouldAurasBeSecret() then
+        return Apply()
+    end
+    ResolveFonts()
+    for _, entry in ipairs(ordered) do
+        local slot = slots[entry.key]
+        Icon.SetFonts(slot, fonts)
+        if slot.glowText and slot.glowText:IsShown() then SetCountdownFont(slot) end
+    end
 end
 
 local function OnUnlock()

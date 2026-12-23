@@ -333,8 +333,14 @@ Each layer uses only the ones above it, or reads a later one's table at call tim
 - It goes to zero alpha in its own OnShow, before it is drawn: ours takes over on the next frame, and
   Blizzard's window, put back to full alpha whenever it closes, showed for that frame on every open.
 - Macros click `ProfessionsFrame.CraftingPage.CreateButton`, which crafts the recipe selected in
-  Blizzard's hidden window. Its PreClick hands it our selected recipe first; doing that only on click
-  leaves Blizzard's window alone the rest of the time.
+  Blizzard's hidden window. Its PreClick hands it our selected recipe first, then puts back the quantity
+  a macro typed, which selecting a recipe resets. Never select on render:
+  the bags read that selection (`ItemButtonUtil.GetItemContext`) as they open, so opening the bank beside
+  our window left `BankPanel.bankType` tainted, and right-clicking a recipe in your bags was then
+  forbidden until a reload. A disabled button ignores a macro's Click, so each render and a
+  `ValidateControls` hook set Create and Create All on or off for our recipe instead. That runs every
+  0.75 seconds, so it asks `EnchantSlot.Valid`: `EnchantSlot.Location` closes the item picker when no
+  item is chosen.
 - Under Forever's Gamepad interface style (`ns.GamepadStandDown()`) the recipe window, Train Favorites
   and Favorite Recipe Marks stay off and the game's own windows are used. That style drives the
   profession, trainer and merchant windows with the D-pad from secure code, which the invisible
@@ -446,6 +452,16 @@ Each layer uses only the ones above it, or reads a later one's table at call tim
   Closing a window still protected in combat makes it transparent instead of hiding it, and
   resizing waits for combat to end, for the same reason. It cannot be dragged in combat either, and a
   drag still going when combat starts ends there.
+- The window has the shared corner grip (`Parts.ZoomGrip`), hidden in combat, which also ends a resize
+  still going. Letting go gives Blizzard's window the same scale: it lies under ours, invisible but
+  still taking clicks, so at full size it would reach out past a smaller one, and the tabs take their
+  size from it. The panel manager can fit it back to its own scale before a SetPoint, so that hook
+  scales it again. Its top left corner stays put, and it gets its own scale back when ours steps aside.
+  Its SetScale comes from the metatable too, or the Shifter would put its own saved scale back. Opened
+  in combat, when Blizzard's window cannot be scaled, ours is at least as large until combat ends.
+- The size is per account but the place per profile, kept in UIParent's units so it stands at any
+  scale. A resized window with no place yet is itself brought on screen like its tabs. A docked
+  Shopping List keeps its own scale and is as tall as the window.
 - With the Forever skin each overview card is drawn on the game's card art for its profession
   (`profession-overview-card-<profession>-c60`, the Cooking, Fishing and First Aid ones
   `-generic-`), through the shared `Parts.ForeverCard`; a profession the game has no card for, or an
@@ -1024,6 +1040,8 @@ Each layer uses only the ones above it, or reads a later one's table at call tim
   1s: closing the profession window is thought to send it while the batch casts on. If that cast is
   still on, the check runs again 1s after it finishes, so a cancel that lets it finish still ends. Its
   hooks are installed the first time it is switched on and stay, idle while it is off.
+- The Total Craft Timer averages the pause between crafts over the batch, its 0.3s guess counting as
+  10 crafts. The last pause alone, times 100 crafts left, moved the time by 5 to 30 seconds a craft.
 - The Total Craft Timer's pips mark where each craft ends: a finished craft where it finished, the
   rest where the timer expects them, so the fill meets a pip as the count goes up. Under 8px a craft
   (more than 52 crafts) they run together, so a batch that long shows none.

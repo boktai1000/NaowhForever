@@ -204,7 +204,7 @@ local function OnSettingChanged(key)
     elseif key == "trackerGrow" then
         panel:Place()
     elseif key == "trackerLogOnlyMaxLevel" or key == "hiddenQuests" or key == "showHiddenQuests"
-        or key == "hideUnconfirmed" or key == "trackerByZone" then
+        or key == "hideUnconfirmed" or key == "hideUnavailable" or key == "trackerByZone" then
         Redraw()
     end
 end

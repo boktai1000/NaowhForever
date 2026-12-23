@@ -41,7 +41,6 @@ local function Fixture(saved, char, worn, carried)
     ns.BiSClassQuests = {}
     ns.BiSWorldDrops = {}
     ns.BiSQuestLevels = {}
-    ns.BiSClassLocks = {}
     ns.BiSSpots, ns.BiSOtherSide, ns.BiSSellerSide = {}, {}, {}
     e.faction = "Alliance"
 
