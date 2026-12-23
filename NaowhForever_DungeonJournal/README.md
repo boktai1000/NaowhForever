@@ -933,7 +933,9 @@ in the pull request it opens.
   never closed by it, so the quest panel has no warning to show.
 - A quest Forever does not offer yet (`QuestUnavailable`: Attunement to the Core and Blackhand's
   Command, whose raids are not open) is listed grey and last as not offered, as a closed quest is, and
-  counted in neither the dungeon's quests nor its progress, with or without Quest Help.
+  counted in neither the dungeon's quests nor its progress, with or without Quest Help. Hide
+  Unavailable Quests (`hideUnavailable`, off by default) leaves it out the same way as an
+  unconfirmed one, so it is back once it is in the log or off the list.
 - A quest that needs a profession (`QuestSkill`) names it and its rank on its hover card, green once
   your skill reaches it and red until then; the skill is read from `GetProfessionInfo` on hover.
 - Breadcrumb Quests (`showBreadcrumbs`, off by default) folds a dungeon's breadcrumbs under its

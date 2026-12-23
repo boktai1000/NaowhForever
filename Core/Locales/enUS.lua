@@ -2425,6 +2425,8 @@ L["Dungeon Quests also lists the ones you have handed in, with where they start.
 L["Dungeon Quests also lists the ones that have gone grey for your level."] = true
 L["Hide Unconfirmed Quests"] = true
 L["Leaves off the quests no one has confirmed yet, so they never count as left to do."] = true
+L["Hide Unavailable Quests"] = true
+L["Leaves off the quests Forever does not offer yet."] = true
 L[" (unconfirmed)"] = true
 L["Only in the game's data so far: no one has confirmed it can be picked up."] = true
 L["Show Hidden Quests"] = true
