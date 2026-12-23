@@ -49,6 +49,11 @@ local TEXT_GREY = ns.L("None to pick up at your level: the rest have gone grey. 
 local TEXT_NONE_HERE = ns.L("None for you here. The rest: %s.")
 local TEXT_COUNT = "%d %s"
 local TEXT_HIDDEN = ns.L("hidden")
+local TEXT_NOT_LISTED = ns.L("%d not listed by your filters: %s.")
+local LEFT_OFF = {
+    { why = "low", text = ns.L("%d low-level") }, { why = "unavailable", text = ns.L("%d not offered yet") },
+    { why = "unconfirmed", text = ns.L("%d unconfirmed") }, { why = "hidden", text = ns.L("%d hidden by you") },
+}
 local TEXT_JOIN = ", "
 local TEXT_LOST_IF = ns.L("Lost if you take %s first.")
 local TEXT_LOSES = ns.L("Taking it loses %s for good.")
@@ -66,6 +71,7 @@ local stubs = {}
 local stepAfter
 local byID, dungeonOf
 local noneParts, noneClasses, noneOrder = {}, {}, {}
+local leftOff = {}
 local closes
 local crumbOf, crumbsTo
 local EMPTY = {}
@@ -168,11 +174,15 @@ local function LeftOff(quest)
     return not S.Get("showHiddenQuests") and IsHidden(quest)
 end
 
-local function ForMe(quest, class, faction, unit)
-    if not unit and LeftOff(quest) and not LoggedID(quest) then return false end
+local function Fits(quest, class, faction, unit)
     if not ForClass(quest.class, class) then return false end
     if quest.races and not ForRace(quest.races, unit or "player") then return false end
     return ForSide(quest[SIDE], faction)
+end
+
+local function ForMe(quest, class, faction, unit)
+    if not unit and LeftOff(quest) and not LoggedID(quest) then return false end
+    return Fits(quest, class, faction, unit)
 end
 
 local function Covers(step, id)
@@ -491,9 +501,20 @@ local function Grey(quest)
     return level ~= nil and GetQuestDifficultyColor(level) == QuestDifficultyColors.trivial
 end
 
+local function TooLow(quest, kind)
+    return ToPickUp(kind) and Grey(quest) and not quest.turnin
+end
+
 local function Listed(quest, kind, class, faction, withDone, withLow)
-    return ForMe(quest, class, faction) and (withDone or kind ~= "done")
-        and (withLow or not (ToPickUp(kind) and Grey(quest) and not quest.turnin))
+    return ForMe(quest, class, faction) and (withDone or kind ~= "done") and (withLow or not TooLow(quest, kind))
+end
+
+local function WhyNotListed(quest, kind, withLow)
+    if LeftOff(quest) and not LoggedID(quest) then
+        if IsHidden(quest) and not S.Get("showHiddenQuests") then return "hidden" end
+        return quest.unconfirmed and S.Get("hideUnconfirmed") and "unconfirmed" or "unavailable"
+    end
+    return not withLow and TooLow(quest, kind) and "low" or nil
 end
 
 Q.ForClass = ForClass
@@ -735,6 +756,45 @@ function Q.Progress(data)
         end
     end
     return done, total
+end
+
+function Q.Counts(data)
+    local _, class = UnitClass("player")
+    local faction = UnitFactionGroup("player")
+    local withLow = S.Get("showLowQuests")
+    local done, total, filtered, open = 0, 0, 0, 0
+    local quests = data and data.quests
+    for i = 1, #LEFT_OFF do leftOff[LEFT_OFF[i].why] = 0 end
+    for i = 1, quests and #quests or 0 do
+        local quest = quests[i]
+        if Fits(quest, class, faction) then
+            local kind = Kind(quest)
+            local why = WhyNotListed(quest, kind, withLow)
+            if kind == "done" then
+                if not why then done, total = done + 1, total + 1 end
+            else
+                if why then
+                    filtered = filtered + 1
+                    leftOff[why] = leftOff[why] + 1
+                else
+                    total = total + 1
+                end
+                if kind ~= "lost" and (not why or why == "low") then open = open + 1 end
+            end
+        end
+    end
+    return done, total, filtered, open
+end
+
+function Q.NotListed(data)
+    local _, _, filtered = Q.Counts(data)
+    if filtered == 0 then return nil end
+    wipe(noneParts)
+    for i = 1, #LEFT_OFF do
+        local count = leftOff[LEFT_OFF[i].why]
+        if count > 0 then noneParts[#noneParts + 1] = LEFT_OFF[i].text:format(count) end
+    end
+    return TEXT_NOT_LISTED:format(filtered, table.concat(noneParts, TEXT_JOIN))
 end
 
 function Q.NoneWhy(data)

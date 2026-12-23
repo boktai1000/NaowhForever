@@ -498,6 +498,40 @@ Case("Hide Quest leaves a quest off until Show Hidden Quests lists it again", fu
     assert(Has(Q4, J4, 970), "still listed while a later step is in the log")
 end)
 
+Case("a dungeon's numbers follow the list, and what the filters leave off is counted with why", function()
+    -- 214 is grey, 500 yours to pick up, 600 handed in, 965 not offered yet, 966 unconfirmed, 967 hidden.
+    local function Numbers(low, unavailable, more)
+        local opts = { level = 30, done = { 600 }, levels = { [214] = 21, [500] = 40, [965] = 40, [966] = 40, [967] = 40 },
+            hideUnavailable = unavailable, hidden = { [967] = true }, hideUnconfirmed = true, extra = {
+                { 965, "Attunement", 40, "B", false, "Plain place", 1411, 30, 30 },
+                { 966, "Rumor", 40, "B", false, "Plain place", 1411, 30, 30, unconfirmed = true },
+                { 967, "Skipped", 40, "B", false, "Plain place", 1411, 30, 30 },
+                { 968, "Horde's", 40, "H", false, "Plain place", 1411, 30, 30 } } }
+        for key, value in pairs(more or {}) do opts[key] = value end
+        local Q, _, _, J = Fixture(opts)
+        J.QuestUnavailable = { [965] = true }
+        J.Settings.Set("showLowQuests", low)
+        local data = J.QuestData[1]
+        local done, total, filtered, open = Q.Counts(data)
+        assert(total - done == #Q.List(data, {}, {}, false, low), "to do is what is listed")
+        assert(total + filtered == 6, "listed and filtered are always all of yours")
+        assert(done == 1 and done + open == select(2, Q.Progress(data)), "what completes the dungeon is as before")
+        return total, filtered, Q.NotListed(data)
+    end
+    local total, filtered, why = Numbers(false, false)
+    assert(total == 3 and filtered == 3)
+    assert(why == "3 not listed by your filters: 1 low-level, 1 unconfirmed, 1 hidden by you.", why)
+    total, filtered, why = Numbers(false, true)
+    assert(total == 2 and filtered == 4)
+    assert(why == "4 not listed by your filters: 1 low-level, 1 not offered yet, 1 unconfirmed, 1 hidden by you.", why)
+    total, filtered = Numbers(true, false)
+    assert(total == 4 and filtered == 2)
+    total, filtered = Numbers(true, true, { hideUnconfirmed = false, showHidden = true })
+    assert(total == 5 and filtered == 1)
+    total, filtered, why = Numbers(true, false, { hideUnconfirmed = false, showHidden = true })
+    assert(total == 6 and filtered == 0 and why == nil, "nothing left off, nothing said")
+end)
+
 Case("a dungeon whose quests are all hidden says so in its none note", function()
     local hidden = {}
     for _, quest in ipairs(select(4, Fixture()).QuestData[1].quests) do hidden[quest[1]] = true end

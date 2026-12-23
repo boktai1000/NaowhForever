@@ -134,9 +134,10 @@ local function SetStat(stat, have, total, code, always)
     stat:SetWidth((stat.icon and STAT_ICON + stat.gap or 0) + math.ceil(stat.text:GetStringWidth()))
 end
 
-local function SetQuests(stat, done, total)
+local function SetQuests(stat, done, total, _, open)
     SetStat(stat, done, total)
-    if not stat:IsShown() or stat.done then return end
+    if not stat:IsShown() or stat.done and open == 0 then return end
+    stat:SetShown(total > done)
     stat.text:SetText(TEXT_TO_DO:format(total - done))
     stat:SetWidth((stat.icon and STAT_ICON + stat.gap or 0) + math.ceil(stat.text:GetStringWidth()))
 end
@@ -354,7 +355,7 @@ local function SetStats(row, dungeon, filters)
     local newLooks, looks = 0, 0
     if filters.showAppearance then newLooks, looks = Loot.DungeonNewLooks(dungeon, filters) end
     local stats = row.stats
-    SetQuests(stats.quests, Quests.Progress(dungeon.quests))
+    SetQuests(stats.quests, Quests.Counts(dungeon.quests))
     SetStat(stats.bis, haveBis, bis, BIS_CODE)
     SetStat(stats.looks, looks - newLooks, looks, LOOK_CODE, filters.showAppearance)
 end

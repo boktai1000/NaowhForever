@@ -2865,6 +2865,39 @@ do
             if type(text) == "string" and text:find("^%d+ to do$") then toDo = true end
         end
         check("the header counts the quests left to do", toDo)
+        do
+            local function Saying(pattern)
+                return Shown(function(made)
+                    local label = rawget(made, "text")
+                    local text = type(label) == "table" and rawget(label, "text")
+                    return type(text) == "string" and text:find(pattern) ~= nil
+                end) ~= nil
+            end
+            local function ToDo()
+                local stat = Shown(function(made)
+                    return rawget(made, "stats") ~= nil and rawget(made, "dungeon") == hall
+                end).stats.quests
+                return stat:IsShown() and rawget(stat.text, "text") or nil
+            end
+            check("with nothing left off, nothing is said to be", not Saying("filtered") and not Saying("not listed by"))
+            local env = getfenv(J.Quests.List)
+            local color, grey = env.GetQuestDifficultyColor, env.QuestDifficultyColors.trivial
+            grey.r, grey.g, grey.b = 0.5, 0.5, 0.5
+            env.GetQuestDifficultyColor = function() return grey end
+            ns.OpenJournalWindow(hall)
+            local listed = #J.Quests.List(hall.quests, {}, {})
+            local all = #J.Quests.List(hall.quests, {}, {}, false, true)
+            check("every quest grey: the header counts only the ones listed", all > listed
+                and ToDo() == (listed > 0 and listed .. " to do" or nil))
+            check("the title says how many are filtered", Saying("%+" .. all - listed .. " filtered"))
+            check("and a line under the list says why", Saying("not listed by your filters: " .. all - listed .. " low%-level"))
+            S.Set("showLowQuests", true)
+            check("listed again, the header counts them and nothing is filtered", ToDo() == all .. " to do"
+                and not Saying("filtered") and not Saying("not listed by"))
+            S.Set("showLowQuests", false)
+            env.GetQuestDifficultyColor = color
+            ns.OpenJournalWindow(hall)
+        end
         local hallDone, hallTotal = J.Quests.Progress(hall.quests)
         local doneOf = hallDone .. "/" .. hallTotal .. "|r"
         local counted = false

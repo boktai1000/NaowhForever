@@ -39,6 +39,7 @@ local TEXT_SHARED = ns.L("Shared Loot")
 local TEXT_DROPS_FROM = ns.L("Drops from %s")
 local NAME_JOIN = ", "
 local TEXT_DONE_OF = "%d/%d"
+local TEXT_FILTERED = ns.L("+%d filtered")
 local TEXT_QUEST_XP = ns.L("These quests give %s XP: level %s now, %s after handing them in.")
 local LEVEL_FORMAT, LEVEL_TENTHS = "%.1f", 10
 
@@ -75,10 +76,11 @@ local function PickUpText(list)
     end
 end
 
-local function QuestCount(dungeon, list)
-    local done, total = Quests.Progress(dungeon.quests)
-    if total == 0 then return #list end
-    return TEXT_DONE_OF:format(done, total)
+local function QuestCount(dungeon, list, saidBelow)
+    local done, total, filtered = Quests.Counts(dungeon.quests)
+    if total == 0 then return filtered > 0 and TEXT_FILTERED:format(filtered) or #list end
+    local count = TEXT_DONE_OF:format(done, total)
+    return filtered > 0 and not saidBelow and count .. St.PLACE_DOT .. TEXT_FILTERED:format(filtered) or count
 end
 
 local function Inside(dungeon)
@@ -215,12 +217,19 @@ function ViewMixin:DrawBreadcrumbs(dungeon)
     end
 end
 
+function ViewMixin:DrawNotListed(dungeon)
+    local why = dungeon.quests and Quests.NotListed(dungeon.quests)
+    if why then self:Note(why) end
+    return why ~= nil
+end
+
 function ViewMixin:DrawQuests(list)
     local open = S.Get("questsOpen")
-    self:Add("section", TEXT_QUESTS, QuestCount(self.dungeon, list), open, OpenQuests, TEXT_TRACKER, OpenTracker,
-        self.dungeon, nil, nil, IsInGroup() and TEXT_SHARE_ALL or nil, ShareAll, PickUpText(list), PickUpAll)
+    self:Add("section", TEXT_QUESTS, QuestCount(self.dungeon, list, self.compact and open), open, OpenQuests,
+        TEXT_TRACKER, OpenTracker, self.dungeon, nil, nil, IsInGroup() and TEXT_SHARE_ALL or nil, ShareAll, PickUpText(list), PickUpAll)
     if open then
         for i = 1, #list do self:Add("quest", list[i], i) end
+        self:DrawNotListed(self.dungeon)
         self:DrawQuestXP(self.dungeon)
         self:DrawBreadcrumbs(self.dungeon)
     end
@@ -292,10 +301,12 @@ function ViewMixin:DrawAside(dungeon)
     local list = self:QuestList(dungeon)
     self:Add("section", TEXT_QUESTS, QuestCount(dungeon, list), nil, nil, TEXT_TRACKER, OpenTracker, dungeon, nil, nil,
         IsInGroup() and TEXT_SHARE_ALL or nil, ShareAll, PickUpText(list), PickUpAll)
-    if #list == 0 then self:Note(dungeon.quests and Quests.NoneWhy(dungeon.quests) or TEXT_NO_QUESTS) end
     for i = 1, #list do
         self:Add("quest", list[i], i)
         if list[i].quest == self.openQuest then self:DrawQuestDetail(list[i]) end
+    end
+    if not self:DrawNotListed(dungeon) and #list == 0 then
+        self:Note(dungeon.quests and Quests.NoneWhy(dungeon.quests) or TEXT_NO_QUESTS)
     end
     self:DrawQuestXP(dungeon)
     self:DrawBreadcrumbs(dungeon)
@@ -387,8 +398,8 @@ function ViewMixin:DrawDungeonQuests(dungeon, list)
     elseif dungeon.quests then
         local why = Quests.NoneWhy(dungeon.quests)
         if not why then return end
-        self:Section(TEXT_QUESTS, QuestCount(dungeon, list))
-        self:Note(why)
+        self:Section(TEXT_QUESTS, QuestCount(dungeon, list, self.compact))
+        if not self:DrawNotListed(dungeon) then self:Note(why) end
         self:Space(SECTION_SPACE)
     end
     self:DrawPartyGrid(dungeon)

@@ -984,6 +984,13 @@ in the pull request it opens.
   delays a redraw to the next event.
 - A grey quest is left off the list, but a faction's hand-in is not: its reputation is worth it
   at any level.
+- On a dungeon's page the numbers follow the list (`Q.Counts`): the title is the quests handed in of
+  those and the ones listed, "to do" is the ones listed, and what your filters leave off is counted
+  beside it, with why under the list (low-level, not offered yet, unconfirmed, hidden by you). Listed
+  and filtered always add up to the same, so a quest that can't be taken counts here while it is listed,
+  and its row says why it can't. The dungeon list, its check marks and Hide Completed Dungeons keep
+  `Q.Progress`, every quest you can do: telling which are grey asks the game to load each quest, too
+  many for every dungeon at once.
 - Link in Chat never opens the chat box: `ChatFrameUtil.OpenChat` from addon code taints the
   edit box and the game then blocks the next message. It joins an open box, or goes to your
   group's chat, never to Say.
