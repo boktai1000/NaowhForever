@@ -18,6 +18,7 @@ local TEXT_SHOW = ns.L("Hidden Sections")
 local TEXT_RENAME = ns.L("Rename")
 local TEXT_RENAME_ASK = ns.L("Name this section")
 local TEXT_RULE = ns.L("Edit Search Rule")
+local TEXT_SKIP = ns.L("Skip")
 local TEXT_RULE_ASK = ns.L("Items matching this search land here, e.g. trade goods & herb or ilvl>40 & boe")
 local TEXT_NEW = ns.L("New Section")
 local TEXT_NEW_ASK = ns.L("Name the new section")
@@ -46,7 +47,8 @@ local function NewSection(rule)
         if name == "" then return end
         local id = Categories.Add(name, rule or "")
         if not rule then
-            ns.PromptText(TEXT_RULE_ASK, "", RULE_LETTERS, function(text) Categories.SetRule(id, text or "") end)
+            ns.PromptText(TEXT_RULE_ASK, "", RULE_LETTERS, function(text) Categories.SetRule(id, text or "") end,
+                nil, nil, nil, TEXT_SKIP)
         end
     end)
 end
@@ -113,7 +115,8 @@ local function NewBagSection(kind, itemID)
         if name == "" then return end
         local id = Sections.Add(kind, name, "")
         if itemID then return Sections.Pin(kind, itemID, id) end
-        ns.PromptText(TEXT_RULE_ASK, "", RULE_LETTERS, function(text) Sections.SetRule(kind, id, text or "") end)
+        ns.PromptText(TEXT_RULE_ASK, "", RULE_LETTERS, function(text) Sections.SetRule(kind, id, text or "") end,
+            nil, nil, nil, TEXT_SKIP)
     end)
 end
 

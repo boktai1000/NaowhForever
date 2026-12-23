@@ -22,6 +22,7 @@ local queued, docked = 0, {}
 local function Frame(shown)
     local frame = { shown = shown }
     function frame:IsShown() return self.shown end
+    frame.resizeGrip = { Show = function() end, Hide = function() end }
     return frame
 end
 local env = {

@@ -105,7 +105,10 @@ local function Specialty(bag)
 end
 
 function Button.Edge(button, quality, color)
-    if not color and S.Get("squareIcons") then color = ITEM_QUALITY_COLORS[quality] or T.line end
+    if S.Get("squareIcons") then
+        button.IconBorder:Hide()
+        color = color or ITEM_QUALITY_COLORS[quality] or T.line
+    end
     if color then
         button.rim = button.rim or ns.Border(button, color)
         button.rim:SetColor(color.r, color.g, color.b, 1)
@@ -114,11 +117,13 @@ function Button.Edge(button, quality, color)
     end
 end
 
+local function Crop(texture, crop)
+    texture:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
+end
+
 function Button.Texture(button, texture)
     SetItemButtonTexture(button, texture)
-    if texture and button.square then
-        button.icon:SetTexCoord(C.ICON_ZOOM, 1 - C.ICON_ZOOM, C.ICON_ZOOM, 1 - C.ICON_ZOOM)
-    end
+    if button.square then Crop(button.icon, C.ICON_ZOOM) end
 end
 
 function Button.LevelFont(text)
@@ -143,12 +148,12 @@ function Button.Size(button)
         button.PushedTexture[change](button.PushedTexture, button.Mask)
         button.square = square
     end
-    button.IconBorder:SetAlpha(square and 0 or 1)
     button.NormalTexture:SetAlpha(square and 0 or 1)
     local font, stack = S.Get("font"), S.Get("stackSize")
     local path, height, flags = unpack(button.stackFont)
     button.Count:SetFont(font ~= "" and ns.UI.FontPath(font) or path, stack > 0 and stack or height, flags)
     if not button.marks then return end
+    Crop(button.IconQuestTexture, square and C.ICON_ZOOM or 0)
     Button.LevelFont(button.marks.level)
     Button.LevelFont(button.marks.bind)
     CooldownFont(button.Cooldown)
@@ -215,11 +220,12 @@ function Button.Draw(button)
     SetItemButtonCount(button, info and info.stackCount or 0)
     SetItemButtonDesaturated(button, info and info.isLocked)
     button:SetItemButtonQuality(quality, info and info.hyperlink)
-    Button.Edge(button, quality, Specialty(bag))
+    local quest = info and GetContainerItemQuestInfo(bag, slot)
+    local wanted = quest and (quest.isQuestItem or quest.questID)
+    Button.Edge(button, quality, wanted and S.Get("squareIcons") and St.FOREVER_GOLD_RGB or Specialty(bag))
     button:UpdateCooldown(info ~= nil)
     button:UpdateNewItem(quality)
     button:UpdateJunkItem(quality, info and info.hasNoValue)
-    local quest = info and GetContainerItemQuestInfo(bag, slot)
     button:UpdateQuestItem(quest and quest.isQuestItem, quest and quest.questID, quest and quest.isActive)
     button.facts = info and Items.Facts(bag, slot) or nil
     Button.Mark(button, button.facts)

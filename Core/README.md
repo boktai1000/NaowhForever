@@ -276,7 +276,7 @@ Modals and windows
 
 Categories
 - The window is laid out by what the player is doing, not by module: Home, then 12 categories in
-  three bands, each with an Overview and two to six pages. Players looked for a setting under the
+  three bands, each with an Overview and two to seven pages. Players looked for a setting under the
   game system it belongs to and could not find it inside a module (2026-11 feedback).
 - Modules still declare their cards on their own pages (`Module/Tab`), which their own windows
   show. A category page lists what it shows by card uid, or takes a whole module page: every card
@@ -380,7 +380,12 @@ HUD Editor
   through `UI.SetMoverFollows` while it does, and counts as following it like an anchored one: a
   drag of that element does not snap to it, and a selection of both moves it once.
 - Size and position changes are queued and handled once a frame.
-- Reminders Only (`placement.only`, a page's first part) fades every other element's frame to alpha 0
+- The eye beside each lock in Elements fades that element until the editor closes. Its row stays
+  available to show it again. Session choices follow the label across view changes and rebinds,
+  and never enter a profile or a layout. A press on a faded plate uses the top visible mover
+  underneath for the whole drag, keeping clicks away from the module's own buttons. A press
+  that starts in empty space stays empty. Alerts added to a hidden stack fade on registration.
+- Reminders Only (`placement.view`) fades every other element's frame to alpha 0
   (`H.Fade`). Its plate stays shown and keeps the mouse, so it still covers its element and no click
   reaches the module's own frame, maybe a secure one; the editor ignores hover, clicks and drags on it.
   Mouse switches are left alone because a plate anchored to a protected frame cannot change them in combat.

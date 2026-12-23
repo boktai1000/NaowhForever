@@ -71,17 +71,25 @@ NaowhForever_Bags/
   once you are out of combat. On a button an addon makes in combat the game forbids using items
   (`UseContainerItem`) until a reload, so a window first opened in a fight could not use any. Only a slot first
   drawn during a fight, such as a bigger bag equipped with the window open, still has that.
-- `ICON_ZOOM` is 0.12: the frame drawn into the game's icons is about 0.06 wide, so a smaller crop only takes the
-  frame off and the icon doesn't look zoomed.
+- `ICON_ZOOM` is 0.08: the frame drawn into the game's 64px icons, its quest border and the empty slot's art ends 5px
+  in at the rounded corners (5/64), so this takes it off and no more of the picture.
+  With the quest border's frame gone, a quest item's own border is gold instead.
+- With Square Icons on, the game's `IconBorder` is hidden after each `SetItemButtonQuality`, which shows it. Setting
+  its alpha doesn't last: an item button's own `SetAlpha`, which dims it in a search, sets the border's alpha too.
 - The keyring's bar icon is a solid black square with no frame, so it is drawn with `ADD`, which drops the black,
   and is never zoomed.
-- With the Bag Bar set to Hidden, the bar keeps one bag button (`C.BAG_TOGGLE`, no real bag's ID) and the keyring;
-  the bag button shows or hides the bag slots until you reload.
+- The bag button beside the keyring shows total free space. Clicking it or the arrow expands the
+  individual bags to the left and shortens search. Collapsed starts closed and Mouseover opens on hover.
+- Gold Position defaults to Bottom Right. Header puts the same money tooltip beside Characters
+  and removes the footer. The main grid and search use an eight-pixel inset.
 - The BiS List's Bag Marks draw the item level when they are on, so the window hands them its own text size
   (`LevelFont` on the frame given to `Shared.Bags.AddOwn`).
 - None of the window's frames are protected, so it opens, lays out and grows in combat.
+- Main Bags Only is on by default: the reagent bag takes only reagents, so counting its slots as free made a
+  full backpack look like it had room.
 - Sort is NF's own (`Rules/Sorter.lua`): it merges part stacks (splitting off just enough when two won't fit in
-  one, as the game swaps them otherwise), packs the plain bags to the front, then fills each special bag with what
+  one, as the game swaps them otherwise), packs the plain bags to the front (from the last slot
+  back with Start From the Last Bag on), then fills each special bag with what
   its type takes (`C_Item.GetItemFamily` against the bag's family; the reagent bag takes crafting reagents) and the
   plain bags with the rest in order. What is in the reagent bag stays there, sorted among itself, even an item
   the game doesn't flag as a crafting reagent (soul shards); from outside, only crafting reagents fill its free slots. Each pass sends every move whose slots no other move touches, then waits for
@@ -159,6 +167,9 @@ NaowhForever_Bags/
   or the game closes the bank (`BankFrameTemplates.lua`), so it is faded like the bags, and this window's close
   button and Escape close the bank through `C_Bank.CloseBankFrame`. Right-click deposits and withdraws through
   the game's own item click. The account bank button shows only while `C_Bank.CanViewBank` says it is open.
+- The bank opens with a single bag showing free slots over total capacity. The white arrow or
+  the count expands the row to the left, keeping the search and the window width. Collapsing
+  clears a single-bag filter. Buy Slots sits next to Sort when Account is unavailable.
 - Bank bag slots on the bar drag and drop through the game's bank bag container
   (`Enum.BagIndex.Characterbanktab`), as the game's bank does; unbought ones show grey.
   `C_Bank.PurchaseBankTab` is refused from addon code, so Buy Slots and a click on a grey slot are

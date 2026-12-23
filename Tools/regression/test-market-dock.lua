@@ -220,13 +220,15 @@ local Pages = ns.Market.Pages
 Pages.sell.DOCK_W = 668
 function Pages.buy.ShowList() listAsked = true end
 
-local lib, beside
+local lib, beside, auctionator
 Load("NaowhForever_Market/UI/Dock.lua", {
     _G = { NaowhForever = ns, AuctionHouseFrame = ah },
     UIParent = screen,
     GetUIPanel = function(area) if area == "right" then return beside end end,
     AuctionHouseFrameDisplayMode = MODES,
-    C_AddOns = { IsAddOnLoaded = function() return true end },
+    C_AddOns = { IsAddOnLoaded = function(name)
+        return name == "Blizzard_AuctionHouseUI" or name == "Auctionator" and auctionator
+    end },
     C_AuctionHouse = { CloseAuctionHouse = function() closes = closes + 1 end },
     C_Item = {
         UnlockItem = function(location) location.locked = false end,
@@ -476,8 +478,12 @@ ah:Open()
 RunTimers()
 row.click("farm")
 check("Blizzard's window moved away is heard", onMoved ~= nil and docking and window.shown)
+mouseFocus, ah.raised = ahPart, nil
+clicks.scripts.OnEvent(clicks, "GLOBAL_MOUSE_UP")
 ah.away = true
 onMoved()
+RunTimers()
+check("a queued lift cannot raise the auction house once another addon has moved it away", not ah.raised)
 check("shrunk away by another addon's own auction window, the panel and the docked window go",
     not Dock.Shown() and not window.shown and not row.shown and docking == nil
     and ns.MarketAuctionWindow() == nil)
@@ -570,6 +576,41 @@ check("turning The Market off lets go of Blizzard's window", not covering and ah
 ah:Close()
 check("Escape and X stay Blizzard's while it is not covered", closes == 0)
 settings.fullWindow = nil
+
+-- Auctionator's purchase confirmation shares the auction house parent with the price rows.
+do
+    local setStrata, writes = ah.SetFrameStrata, 0
+    function ah:SetFrameStrata(strata)
+        writes = writes + 1
+        setStrata(self, strata)
+    end
+    marketOn, auctionator = true, true
+    ah:Open()
+    check("Auctionator keeps the house's original layer and the panel matches it",
+        writes == 0 and ah.strata == "MEDIUM" and panel.strata == ah.strata and Dock.Shown())
+    check("a Shopping click cannot schedule a forced raise over its confirmation",
+        not clicks.events.GLOBAL_MOUSE_DOWN and not clicks.events.GLOBAL_MOUSE_UP)
+    row.click("farm")
+    check("a docked Market page follows the house without changing its layer",
+        writes == 0 and window.strata == ah.strata and docking.page == "farm")
+    beside = Beside(150)
+    setStrata(ah, "LOW")
+    Dock.Place()
+    check("the dock follows an externally changed layer", window.strata == "LOW" and panel.strata == "LOW")
+    beside = nil
+    Dock.Place()
+    check("closing an adjacent panel leaves the house alone", writes == 0 and ah.strata == "LOW")
+    settings.fullWindow = true
+    ns.Apply()
+    covering.aside()
+    check("returning from Full Window keeps the Shopping dialog layer", writes == 0 and Dock.Shown())
+    ah:Close()
+    marketOn = false
+    ns.Apply()
+    check("closing and disabling do not rewrite Auctionator's layers", writes == 0)
+    setStrata(ah, "MEDIUM")
+    ah.SetFrameStrata, auctionator, settings.fullWindow = setStrata, nil, nil
+end
 
 -- Without Professions the panel has no Shopping List tab.
 ns.Professions = nil

@@ -7,6 +7,7 @@ local St = Market.Style
 local Parts = ns.Shared.Parts
 
 local AH_ADDON = "Blizzard_AuctionHouseUI"
+local AUCTIONATOR = "Auctionator"
 local AH_TABS = "LibAHTab-1-0"
 local DOCK_W, PAD = St.DOCK_W, St.DOCK_PAD
 local DOCK_GAP, HEAD_H = 4, 34
@@ -367,7 +368,7 @@ local function ShowBack()
 end
 
 local function Lift()
-    if not ah:IsShown() then return end
+    if not (Market.PanelsOn() and ns.AuctionHouseShown()) or C_AddOns.IsAddOnLoaded(AUCTIONATOR) then return end
     ah:Raise()
     if dock and dock:IsShown() then dock:Raise() end
     local window = Market.Window.Docked()
@@ -392,8 +393,11 @@ local function Beside()
     if frame and frame:IsShown() then return frame end
 end
 
-local function Strata()
-    return Beside() and blizzardStrata or AH_STRATA
+local function HouseStrata(restore)
+    if C_AddOns.IsAddOnLoaded(AUCTIONATOR) then return ah:GetFrameStrata() end
+    local strata = (restore or Beside()) and blizzardStrata or AH_STRATA
+    if ah:GetFrameStrata() ~= strata then ah:SetFrameStrata(strata) end
+    return strata
 end
 
 local function MakeRoom(frame)
@@ -430,19 +434,17 @@ end
 
 function Activate()
     if not (Market.PanelsOn() and ah and ns.AuctionHouseShown()) then return end
-    Listen(true)
-    if S.Get("fullWindow") and not stepped then
-        ah:SetFrameStrata(blizzardStrata)
-        return Cover()
-    end
-    ah:SetFrameStrata(Strata())
+    Listen(not C_AddOns.IsAddOnLoaded(AUCTIONATOR))
+    local cover = S.Get("fullWindow") and not stepped
+    local strata = HouseStrata(cover)
+    if cover then return Cover() end
     Uncover()
     ShowRow()
     ShowBack()
     if closed or docked then return end
     if not dock then Build() end
     dock:SetScale(ah:GetScale())
-    dock:SetFrameStrata(ah:GetFrameStrata())
+    dock:SetFrameStrata(strata)
     dock:Raise()
     dock:ClearAllPoints()
     dock:SetPoint("TOPLEFT", ah, "TOPRIGHT", DOCK_GAP, 0)
@@ -464,7 +466,7 @@ local function Deactivate()
     Market.Window.Undock()
     if row then row:Hide() end
     if back then back:Hide() end
-    if ah then ah:SetFrameStrata(blizzardStrata) end
+    if ah then HouseStrata(true) end
     Changed()
 end
 
@@ -497,8 +499,7 @@ end
 
 function Dock.Place()
     if not (Market.PanelsOn() and ah and ns.AuctionHouseShown()) or Market.Window.Covering() then return end
-    local strata = Strata()
-    ah:SetFrameStrata(strata)
+    local strata = HouseStrata()
     if dock then dock:SetFrameStrata(strata) end
     local window = Market.Window.Docked()
     if window then window:SetFrameStrata(strata) end

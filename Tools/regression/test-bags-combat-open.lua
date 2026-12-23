@@ -39,7 +39,7 @@ local function With(...)
     return r
 end
 local function Window()
-    local w = With("backdrop", "title", "subtitle")
+    local w = With("backdrop", "title", "subtitle", "resizeGrip")
     w.shown = false
     return w
 end
@@ -73,12 +73,12 @@ B = { C = setmetatable({ BAGS = { BACKPACK, FIRST_BAG }, REAGENT_BAG = REAGENT, 
     Layout = { New = function(content) return { content = content } end, Reset = noop, Dim = noop, Forget = noop,
         Done = noop, Placed = function() return {} end, Section = function() return 0 end,
         Plain = DrawBags, ByBag = DrawByBag },
-    BagBar = { New = Region, Set = noop, Paint = noop, Width = function() return 100 end },
+    BagBar = { New = Region, Arrow = Labelled, AlignTitle = noop, Set = noop, Paint = noop, Width = function() return 100 end },
     Mover = { Where = noop }, Takeover = {}, Sections = { Any = noop } }
 local ns = { Bags = B, L = function(text) return text end, Button = Labelled, Border = noop,
     UIScale = function() return 1 end,
     Shared = { Style = setmetatable({}, { __index = function() return 1 end }), Bags = { AddOwn = noop, OwnUpdated = noop },
-        Parts = setmetatable({ Window = Window, TitleBar = Region, FooterNote = Note, SearchBox = Region,
+        Parts = setmetatable({ Window = Window, TitleBar = Region, FooterBrand = Region, FooterNote = Note, SearchBox = Region,
             Backdrop = Region, Coins = tostring }, { __index = function() return noop end }) } }
 local env = setmetatable({
     NaowhForever = ns, wipe = function(t) for k in pairs(t) do t[k] = nil end return t end,

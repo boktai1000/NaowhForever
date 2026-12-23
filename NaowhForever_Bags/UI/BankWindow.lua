@@ -36,12 +36,14 @@ local TEXT_GROUPS = ns.L("Bank by Group")
 local TEXT_ACCOUNT = ns.L("Account")
 local TEXT_CHARACTER = ns.L("Bank")
 local TEXT_ACCOUNT_TIP = ns.L("Switches between your bank and the account bank.")
-local TEXT_FREE = ns.L("%d free")
+local SUMMARY = { C.BAG_TOGGLE }
+local PAD, ROW_H = C.BAG_PAD, C.BAG_PAD + C.BAR_SLOT
 local EVENTS = { "BAG_UPDATE", "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "PLAYERBANKSLOTS_CHANGED",
     "BANK_TABS_CHANGED", "BAG_UPDATE_COOLDOWN" }
 
 local window, content, events, bar, sortButton, typeButton, view, listener
 local actions, withdraw, quests, trade, groups, search, buy
+local summary, arrow, expanded
 local own = {}
 local bankOpen, closing, bankType = false, false, CHARACTER
 local queued, relayout, only = false, false, nil
@@ -84,18 +86,40 @@ local function Filled()
     return list
 end
 
-local function Footer()
-    local free = 0
-    for _, bag in ipairs(bags) do free = free + (GetContainerNumFreeSlots(bag) or 0) end
-    local note = window.note
-    Parts.HudFont(note.text, S.Get("font"), S.Get("goldSize"), "")
-    note.text:SetText(TEXT_FREE:format(free))
-    note:SetWidth(math.max(1, math.ceil(note.text:GetStringWidth())))
+local function Capacity()
+    local free, total = 0, 0
+    for _, bag in ipairs(bags) do
+        local size = sizes[bag]
+        if size > 0 then
+            free = free + (GetContainerNumFreeSlots(bag) or 0)
+            total = total + size
+        end
+    end
+    return free, total
+end
+
+local function PaintBar()
+    BagBar.Paint(summary)
+    if expanded then BagBar.Paint(bar) end
+end
+
+local function Expand(show)
+    show = show and #bags > 0
+    expanded = show
+    summary.expanded = show
+    summary.empty = #bags == 0
+    arrow:SetShown(not summary.empty)
+    bar:SetShown(show)
+    arrow.label:SetText(show and ">" or "<")
+    search:ClearAllPoints()
+    search:SetPoint("LEFT", window, "TOPLEFT", PAD, -(HEADER + PAD + C.BAR_SLOT / 2))
+    local edge = show and bar or summary.empty and summary or arrow
+    search:SetPoint("RIGHT", edge, "LEFT", -PAD, 0)
 end
 
 local function Draw(drawn)
     local columns = Columns()
-    local top = C.PAD
+    local top = PAD
     local list = Filled()
     Layout.Reset(view)
     for _, bag in ipairs(C.BANK_BAGS) do
@@ -112,13 +136,12 @@ local function Draw(drawn)
         top = top + Layout.ByBag(view, list, columns, top, drawn)
     end
     Layout.Done(view)
-    local width = math.max(Grid.Width(columns), BagBar.Width(bags) + C.TOOL_GAP + C.SEARCH_MIN_W,
-        4 * (ACTION_W + C.BAR_GAP)) + 2 * C.PAD
-    content:SetSize(width, top + C.PAD)
-    window:SetSize(width, HEADER + C.BAG_ROW_H + top + C.PAD + C.TOOL_H + FOOTER)
+    local width = math.max(Grid.Width(columns), BagBar.Width(bags) + C.BAR_ARROW_W + C.BAR_SLOT + PAD + C.SEARCH_MIN_W,
+        4 * (ACTION_W + C.BAR_GAP)) + 2 * PAD
+    content:SetSize(width, top + PAD)
+    window:SetSize(width, HEADER + ROW_H + top + PAD + C.TOOL_H + FOOTER)
     Layout.Dim(view)
-    BagBar.Paint(bar)
-    Footer()
+    PaintBar()
     withdraw:SetEnabled(B.matcher ~= nil)
     groups:SetShown(ns.BankGroups ~= nil and ns.BankGroups.On())
     ns.Shared.Bags.OwnUpdated(own)
@@ -134,14 +157,20 @@ local function SizesChanged()
 end
 
 local function Relayout()
+    local account = AccountOpen()
+    if bankType == ACCOUNT and not account then bankType = CHARACTER end
     ReadBags()
     SizesChanged()
-    if only and not mine[only] then only = nil end
+    if only and (not mine[only] or sizes[only] == 0) then only = nil end
     bar.only = only
-    BagBar.Set(bar, bags, bought)
+    BagBar.Set(summary, SUMMARY, nil, true)
+    BagBar.Set(bar, bags, bought, true)
+    Expand(expanded == true)
     window.title:SetText(bankType == ACCOUNT and TEXT_ACCOUNT_TITLE or TEXT_TITLE)
     typeButton.label:SetText(bankType == ACCOUNT and TEXT_CHARACTER or TEXT_ACCOUNT)
-    typeButton:SetShown(AccountOpen())
+    typeButton:SetShown(account)
+    buy:ClearAllPoints()
+    buy:SetPoint("RIGHT", account and typeButton or sortButton, "LEFT", -C.BAR_GAP, 0)
     Draw()
 end
 
@@ -152,8 +181,7 @@ end
 local function RedrawInPlace()
     for bag in pairs(dirty) do Grid.Redraw(bag) end
     Layout.Dim(view)
-    BagBar.Paint(bar)
-    Footer()
+    PaintBar()
     ns.Shared.Bags.OwnUpdated(own)
 end
 
@@ -279,7 +307,20 @@ local function AccountTip()
     return TEXT_ACCOUNT_TIP
 end
 
-local function Picked(bag)
+local function ToggleBar()
+    if summary.empty then return end
+    Expand(not expanded)
+    if not expanded and only then
+        only, bar.only = nil, nil
+        Draw()
+    else
+        PaintBar()
+    end
+end
+
+local function Picked(bag, kind)
+    if kind == "toggle" then return ToggleBar() end
+    if not mine[bag] or sizes[bag] == 0 then return end
     only = only ~= bag and bag or nil
     bar.only = only
     Draw()
@@ -287,6 +328,7 @@ end
 
 local function Page(dir)
     only = BagBar.Step(Filled(), only, dir)
+    if only and not expanded then Expand(true) end
     bar.only = only
     Draw()
 end
@@ -305,8 +347,21 @@ end
 local function OnHide()
     events:UnregisterAllEvents()
     B.focus = nil
-    only = nil
+    only, expanded = nil, false
     if bankOpen and not closing then C_Bank.CloseBankFrame() end
+end
+
+local function BuildBar()
+    summary = BagBar.New(window, Picked, Hovered)
+    summary.free = Capacity
+    summary:SetPoint("TOPRIGHT", window, "TOPRIGHT", -PAD, -(HEADER + PAD))
+    arrow = BagBar.Arrow(window, summary, ToggleBar)
+    bar = BagBar.New(window, Picked, Hovered)
+    bar:SetPoint("RIGHT", arrow, "LEFT")
+    search = Parts.SearchBox(window, ns.L("Search"), B.Window.Search)
+    search:SetHeight(St.SEARCH_H)
+    search.padClick = search.SetFocus
+    if B.query then search:SetText(B.query) end
 end
 
 local function Build()
@@ -314,6 +369,7 @@ local function Build()
     window.backdrop:Paint(1)
     B.Themes.Paint(window)
     local close = Parts.TitleBar(window, TEXT_TITLE, "", PAGE)
+    BagBar.AlignTitle(window, HEADER)
     sortButton = ns.Button(window, TEXT_SORT, BUTTON_W, BUTTON_H)
     sortButton:SetPoint("RIGHT", close, "LEFT", -St.BAR_GAP, 0)
     sortButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -327,26 +383,17 @@ local function Build()
     typeButton:SetScript("OnLeave", GameTooltip_Hide)
     buy = ns.Button(window, ns.L("Buy Slots"), BUTTON_W, BUTTON_H, nil, B.BuySlots.TEMPLATE, BUY_NAME)
     B.BuySlots.Wire(buy)
-    buy:SetPoint("RIGHT", typeButton, "LEFT", -C.BAR_GAP, 0)
     window.subtitle:SetPoint("RIGHT", buy, "LEFT", -St.BAR_GAP, 0)
     Parts.FooterBrand(window, PAGE)
-    window.note = Parts.FooterNote(window, "")
     window.padPage = Page
-    bar = BagBar.New(window, Picked, Hovered)
-    bar:SetPoint("TOPRIGHT", window, "TOPRIGHT", -C.PAD, -(HEADER + (C.BAG_ROW_H - C.BAR_SLOT) / 2))
-    search = Parts.SearchBox(window, ns.L("Search"), B.Window.Search)
-    search:SetHeight(St.SEARCH_H)
-    search:SetPoint("TOPLEFT", window, "TOPLEFT", C.PAD, -(HEADER + (C.BAG_ROW_H - St.SEARCH_H) / 2))
-    search:SetPoint("RIGHT", bar, "LEFT", -C.TOOL_GAP, 0)
-    search.padClick = search.SetFocus
-    if B.query then search:SetText(B.query) end
+    BuildBar()
     content = CreateFrame("Frame", nil, window)
-    content:SetPoint("TOPLEFT", 0, -(HEADER + C.BAG_ROW_H))
-    view = Layout.New(content, SORT_KIND)
+    content:SetPoint("TOPLEFT", 0, -(HEADER + ROW_H))
+    view = Layout.New(content, SORT_KIND, PAD)
     actions = CreateFrame("Frame", nil, window)
     actions:SetHeight(C.TOOL_H)
-    actions:SetPoint("BOTTOMLEFT", C.PAD, FOOTER)
-    actions:SetPoint("BOTTOMRIGHT", -C.PAD, FOOTER)
+    actions:SetPoint("BOTTOMLEFT", PAD, FOOTER)
+    actions:SetPoint("BOTTOMRIGHT", -PAD, FOOTER)
     quests = ns.Button(actions, TEXT_QUEST, ACTION_W, BUTTON_H, WithdrawQuests)
     quests:SetPoint("LEFT")
     withdraw = ns.Button(actions, TEXT_WITHDRAW, ACTION_W, BUTTON_H, Withdraw)

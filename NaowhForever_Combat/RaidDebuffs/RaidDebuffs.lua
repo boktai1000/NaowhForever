@@ -13,7 +13,10 @@ local MERGED = { exposeArmor = "sunderArmor", demoralizingRoar = "demoralizingSh
 
 local DEFAULTS = {
     enabled = F.enabled, missingOnly = F.missingOnly, growLeft = F.growLeft, perRow = #SPELLS,
-    show = "raid", highlightMissing = false,
+    show = "raid", highlightMissing = false, stackPoint = "TOPRIGHT",
+    sortBy = "default", firstSpell = "none", classOnly = F.classOnly,
+    warnGlow = F.warnGlow, classGlow = F.classGlow,
+    timerFont = "", timerSize = 0, stackFont = "", stackSize = 0,
     size = 32, timer = true, count = true, warn = false, warnAt = 3, warnBlink = false,
     pos = { point = "CENTER", relPoint = "CENTER", x = 0, y = 220 },
 }
@@ -25,6 +28,8 @@ ns.RaidDebuffSettings = S
 local RD = {
     Settings = S,
     PREFIX = PREFIX,
+    STACK_POINTS = { TOPLEFT = "Top Left", TOP = "Top", TOPRIGHT = "Top Right", RIGHT = "Right",
+        BOTTOMRIGHT = "Bottom Right", BOTTOM = "Bottom", BOTTOMLEFT = "Bottom Left", LEFT = "Left" },
     PAGE = "Raid Debuffs/Settings",
 }
 ns.RaidDebuffs = RD
@@ -41,6 +46,23 @@ function RD.Migrate()
     end
 end
 
-function RD.Picked(entry)
-    return S.Get(PREFIX .. entry.key) == true
+local PROVIDERS = {
+    sunderArmor = { WARRIOR = true, ROGUE = true },
+    faerieFire = { DRUID = true, WARLOCK = true, HUNTER = true },
+    demoralizingShout = { WARRIOR = true, DRUID = true, HUNTER = true, PALADIN = true, PRIEST = true },
+    thunderClap = { WARRIOR = true, DRUID = true },
+    hitChance = { HUNTER = true, DRUID = true },
+    healingTaken = { WARRIOR = true, ROGUE = true, PRIEST = true, HUNTER = true },
+}
+
+function RD.MyClass(entry)
+    local _, class = UnitClass("player")
+    local providers = PROVIDERS[entry.key]
+    if providers then return providers[class] == true end
+    return entry.group:upper() == class
+end
+
+function RD.Picked(entry, store)
+    store = store or S
+    return store.Get(PREFIX .. entry.key) == true and (not store.Get("classOnly") or RD.MyClass(entry))
 end

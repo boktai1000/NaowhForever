@@ -13,8 +13,8 @@ local function Read(path)
 end
 
 local source = Read("NaowhForever_Professions/UI/Takeover.lua")
-local first = assert(source:find("local Drag = {}", 1, true))
-local save = assert(source:find("function Drag.Save()", first, true))
+local first = assert(source:find("local function ScaleBlizzard(", 1, true))
+local save = assert(source:find("function Drag.Save(", first, true))
 local last = assert(source:find("\nend\n", save, true))
 local chunk = "local win\n" .. source:sub(first, last + 4)
     .. "return function(w) win = w end, Drag"
@@ -24,19 +24,22 @@ local function Frame(name)
     function f:ClearAllPoints() self.points = {} end
     function f:SetPoint(...) self.points[#self.points + 1] = { ... } end
     function f:IsShown() return self.shown end
+    function f:IsProtected() return self.protected end
     function f:GetLeft() return self.left end
     function f:GetTop() return self.top end
     function f:GetBottom() return self.bottom end
     function f:GetRight() return self.right end
     function f:GetEffectiveScale() return self.scale or 1 end
+    function f:GetScale() return self.scale or 1 end
+    function f:SetScale(scale) self.scale = scale end
     return f
 end
 
 -- Methods on the metatable, as on a real widget, so a hook set on the frame itself can be told apart.
 local function Widget(name)
     local f = Frame(name)
-    local methods = { SetPoint = f.SetPoint }
-    f.SetPoint = nil
+    local methods = { SetPoint = f.SetPoint, SetScale = f.SetScale }
+    f.SetPoint, f.SetScale = nil, nil
     return setmetatable(f, { __index = methods })
 end
 
@@ -48,6 +51,12 @@ local env = {
     ProfessionsFrame = pf,
     UIParent = ui,
     EMPTY = {},
+    Points = function(f)
+        local points = {}
+        for i, pt in ipairs(f.points) do points[i] = pt end
+        return points
+    end,
+    SCALE_SLACK = tonumber(assert(source:match("local SCALE_SLACK = ([%d.]+)"))),
     ns = { DockedShoppingList = function() return docked end },
 }
 env._G = env
@@ -156,9 +165,11 @@ local onEvent = assert(source:find("local function OnEvent(", 1, true))
 local onEventEnd = assert(source:find("\nend\n", onEvent, true))
 local eventFn = assert(loadstring(source:sub(onEvent, onEventEnd + 4) .. "return OnEvent"))
 local protected, ended, queued = true, 0, 0
+local gripShown = true
 setfenv(eventFn, setmetatable({
     ns = { ProfBagChanges = 0 }, waiting = {}, QUIET = {}, REREAD = {}, W = {}, hooked = true,
-    win = { IsShown = function() return true end, IsProtected = function() return protected end },
+    win = { IsShown = function() return true end, IsProtected = function() return protected end,
+        resizeGrip = { Show = function() gripShown = true end, Hide = function() gripShown = false end } },
     Drag = { moving = true },
     OnDragStop = function() ended = ended + 1 end,
     Queue = function() queued = queued + 1 end,
@@ -169,6 +180,7 @@ check("combat start ends a drag on the protected window", ended == 1 and queued 
 protected = false
 OnEvent(nil, "PLAYER_REGEN_DISABLED")
 check("a drag on an unprotected window carries on into combat", ended == 1 and queued == 0)
+check("the resize grip is hidden in combat", not gripShown)
 
 -- Fitting to the screen: the profession tabs (on either edge) and the docked Shopping List are kept on
 -- a 1920 by 1080 screen by moving the window, and Blizzard's with it, just enough.
@@ -245,6 +257,18 @@ FitDrag.pending = nil
 check("after combat the queued move is made, then the window fit", source:find(
     "if Drag.pending then\n            Drag.Follow()\n            Drag.Fit()\n        end", 1, true))
 
+docked = nil
+check("a full-size window below the screen's edge is left there", Fit(500, -200, 1300, 200) == nil)
+do
+    local w = Box(500, -200, 800, 600)
+    w.ClearAllPoints, w.SetPoint, w.nfZoom = pf.ClearAllPoints, pf.SetPoint, 1
+    settings.windowPos = nil
+    SetFitWin(w)
+    FitDrag.Fit()
+    check("one resized on another profile, with no place on this one, is brought up", settings.windowPos
+        and settings.windowPos.y == 600)
+end
+
 settings.windowPos = { x = 300, y = 700 }
 win.shown, combat = true, false
 Drag.moving = true
@@ -257,6 +281,80 @@ Follow()
 check("once let go it follows again", #pf.points > 0 and win.points[1][2] == pf)
 check("letting go clears the drag before following", source:find(
     "    Drag.moving = false\n    self:StopMovingOrSizing()\n    Drag.Save()\n    Drag.Follow()", 1, true))
+
+-- Resizing: the grip scales our window from its top left. Letting go gives Blizzard's window the same scale, so
+-- it does not reach out, invisible, past a smaller one, and docks the tabs again at that scale.
+local gripStart = assert(source:find("local function OnGripUp()", 1, true))
+local gripEnd = assert(source:find("\nend\n", assert(source:find("local function BuildGrip()", gripStart, true)), true))
+local zoomFn = assert(loadstring("local win, tabsLeft\n" .. source:sub(first, stopEnd + 4) .. source:sub(gripStart, gripEnd + 4)
+    .. "return function(w) win = w end, Drag, BuildGrip, RestoreScale"))
+setfenv(zoomFn, getfenv(fn))
+local SetZoomWin, ZoomDrag, BuildGrip, RestoreScale = zoomFn()
+local begun
+local grip, tabDocks = { scripts = { OnMouseDown = function() begun = win.points[1][2] end } }, 0
+function grip:HookScript(name, run) self.scripts[name] = run end
+function grip:GetScript(name) return self.scripts[name] end
+function grip:SetScript(name, run) self.scripts[name] = run end
+env.ZOOM_KEY = "professions"
+env.ns.Shared = { Parts = { ZoomGrip = function(w) w.resizeGrip = grip return grip end } }
+env.DockTabs = function(on) if on then tabDocks = tabDocks + 1 end end
+env.savedTabPoints = {}
+pf.ProfessionsOverviewTab, pf.rightProfessionTabs, pf.scale = nil, nil, nil
+win.scale, win.left, win.top, win.bottom, win.right = 1, 300, 700, 100, 1100
+settings.windowPos = { x = 300, y = 700 }
+SetZoomWin(win)
+BuildGrip()
+check("the grip is hidden whenever the window updates in combat", source:find(
+    "    win.resizeGrip:SetShown(not InCombatLockdown())", 1, true))
+ZoomDrag.Follow()
+check("a window never resized leaves the scale of Blizzard's alone", pf.scale == nil)
+grip.scripts.OnMouseDown(grip, "LeftButton")
+win.scale, win.nfZoom, win.left, win.top = 0.8, 0.8, 375, 875
+ZoomDrag.Follow()
+check("while it is being resized, Blizzard's window stays put", pf.scale == nil)
+check("ours is off it before the resize begins, so the game placing it does not pull ours along", begun == ui)
+grip.scripts.OnMouseUp(grip, "LeftButton")
+check("let go, Blizzard's window has its scale", pf.scale == 0.8 and tabDocks == 1)
+check("and the top left corner has not moved", settings.windowPos.x == 300 and settings.windowPos.y == 700
+    and pf.points[1][4] == 375 and pf.points[1][5] == 875)
+pf.scale = 1
+ZoomDrag.Follow()
+check("Blizzard fitting its window again does not undo it", pf.scale == 0.8 and tabDocks == 2)
+settings.windowPos, pf.scale, combat = nil, 1, true
+pf.points = { { "TOPLEFT", ui, "TOPLEFT", 16, -116 } }
+ZoomDrag.Follow()
+check("in combat Blizzard's keeps its scale, and ours covers it", pf.scale == 1 and win.scale == 1 and ZoomDrag.pending)
+win.protected = true
+win.scale = 0.8
+ZoomDrag.Follow()
+check("a protected window is not scaled in combat", win.scale == 0.8)
+win.protected, win.scale = nil, 1
+combat = false
+ZoomDrag.Follow()
+check("once it ends both are scaled", pf.scale == 0.8 and win.scale == 0.8 and not ZoomDrag.pending)
+check("a window never dragged stays where the game put it", #pf.points == 1 and pf.points[1][3] == "TOPLEFT"
+    and pf.points[1][4] == 20 and pf.points[1][5] == -145)
+combat = true
+RestoreScale()
+check("stepping aside in combat waits for its end to put Blizzard's back", pf.scale == 0.8 and env.tabsPending)
+combat, env.tabsPending = false, nil
+RestoreScale()
+check("stepping aside gives Blizzard's window its scale and place back", pf.scale == 1
+    and pf.points[1][4] == 16 and pf.points[1][5] == -116)
+pf.scale = 1.2
+ZoomDrag.Follow()
+grip.scripts.OnMouseDown(grip, "LeftButton")
+win.scale, win.nfZoom = 0.7, 0.7
+grip.scripts.OnMouseUp(grip, "LeftButton")
+check("resized twice", pf.scale == 0.7)
+RestoreScale()
+check("still the game's own scale comes back, not the first resize's", pf.scale == 1.2)
+settings.windowPos = { x = 300, y = 700 }
+grip.scripts.OnMouseDown(grip, "RightButton")
+win.scale, win.nfZoom, win.left, win.top = 1, 1, 300, 700
+grip.scripts.OnMouseUp(grip, "RightButton")
+check("a right-click puts both back to full size", pf.scale == 1 and pf.points[1][4] == 300)
+env.savedTabPoints = nil
 
 -- Raising: the auction house shares the window's strata, so opening or clicking the window raises it, and
 -- the docked Shopping List, tabs and book cards are levelled again on top of it.
@@ -324,5 +422,20 @@ check("on a profession tab", Clicked(ptab))
 check("on a book card's button", Clicked(pcard))
 check("a click on a window over it does not", not Clicked(Child(Child(nil))))
 check("nor one on nothing", not Clicked(nil))
+
+-- A recipe's tooltip hangs off the window's edge, not the row's, whatever size the window is.
+local recipes = Read("NaowhForever_Professions/UI/RecipeList.lua")
+local tip = assert(recipes:find("local function PlaceTip(row)", 1, true))
+local tipFn = assert(loadstring(recipes:sub(tip, assert(recipes:find("\nend\n", tip, true)) + 4) .. "return PlaceTip"))
+local tooltip, tipWin, tipRow = Frame("tip"), Frame("win"), Frame("row")
+function tooltip:Show() end
+function tooltip:GetWidth() return 300 end
+setfenv(tipFn, { GameTooltip = tooltip, win = tipWin })
+tipWin.scale, tipWin.left, tipWin.right, tipRow.left, tipRow.right = 1.5, 10, 766, 18, 340
+tipFn()(tipRow)
+check("right of an enlarged window", tooltip.points[1][3] == "TOPRIGHT" and tooltip.points[1][4] == 426 * 1.5)
+tipWin.left, tipRow.left = 400, 408
+tipFn()(tipRow)
+check("left of it where there is room", tooltip.points[1][3] == "TOPLEFT" and tooltip.points[1][4] == -12)
 
 print(("profession window drag: %d checks passed"):format(checks))

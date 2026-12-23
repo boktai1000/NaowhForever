@@ -1,4 +1,4 @@
--- Window.lua: the bag window: a search box and bag bar, your bags as one grid or by category, the keyring beside it, vendor and bank actions, gold and free slots below.
+-- Window.lua: the bag window: a search box and bag bar, your bags as one grid or by category, the keyring beside it, vendor and bank actions, gold and free space.
 local ns = _G.NaowhForever
 
 local GetContainerNumFreeSlots = C_Container.GetContainerNumFreeSlots
@@ -18,7 +18,10 @@ local HEADER, FOOTER = St.WINDOW_HEADER, St.WINDOW_FOOTER
 local BUTTON_W, BUTTON_H = 64, 22
 local ACTION_W = 120
 local START_W, START_H = 400, 300
-local NOTE_JOIN = "   "
+local PAD = C.BAG_PAD
+local ROW_H = PAD + C.BAR_SLOT
+local GRIP_SIZE, GRIP_INSET = 16, 3
+local GOLD_INSET = GRIP_SIZE + 2 * GRIP_INSET
 local FLYOUT_GAP = 4
 local SORT_KIND = "bags"
 local TEXT_TITLE = ns.L("Bags")
@@ -41,14 +44,13 @@ local TEXT_SELL = ns.L("Sell Matches")
 local TEXT_DEPOSIT = ns.L("Deposit Matches")
 local TEXT_ATTACH = ns.L("Attach Matches")
 local TEXT_KEYRING = ns.L("Keyring")
-local TEXT_FREE = ns.L("%d free")
 local TEXT_STEPPED = ns.L("Bags steps aside while %s is loaded.")
 local EVENTS = { "BAG_UPDATE", "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY",
     "MERCHANT_SHOW", "MERCHANT_CLOSED", "QUEST_ACCEPTED", "QUEST_REMOVED", "BAG_NEW_ITEMS_UPDATED",
     "PLAYER_REGEN_ENABLED", "EQUIPMENT_SETS_CHANGED", "MAIL_SHOW", "MAIL_CLOSED", "BANKFRAME_OPENED",
     "BANKFRAME_CLOSED", "GET_ITEM_INFO_RECEIVED" }
 local READY_EVENTS = { "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED" }
-local RELAYOUT_KEYS = { barMode = true, mainFree = true, goldSize = true, freeSize = true, bagCountSize = true,
+local RELAYOUT_KEYS = { barMode = true, goldPosition = true, mainFree = true, goldSize = true, freeSize = true, bagCountSize = true,
     specialtyColors = true, reagentColor = true, ammoColor = true, soulColor = true, otherColor = true, columns = true, reagentSection = true, keyringSection = true, categories = true,
     layout = true, foldEmpty = true, fillTopDown = true, markLevel = true, markBound = true, markJunk = true,
     markLock = true, catOrder = true, catHidden = true, catFolded = true, catNames = true, catCustom = true,
@@ -65,7 +67,8 @@ MINE[C.KEYRING] = true
 local window, content, events, search, bar, viewButton, flyout, flyoutView, view, listener
 local actions, sellJunk, moveMatches, firstTitleButton, titleNeed
 local queued, relayout, sizes, dirty, barBags = false, false, {}, {}, {}
-local only, expanded
+local only, expanded, summary, arrow, brand, footerHeight, goldWidth
+local barMode, collapsePending
 local own, ownList = {}, {}
 
 local Window = {}
@@ -81,11 +84,34 @@ local function Free()
     return free
 end
 
-local function Footer()
+local function Gold()
     local note = window.note
     Parts.HudFont(note.text, S.Get("font"), S.Get("goldSize"), "")
-    note.text:SetText(Parts.Coins(GetMoney()) .. NOTE_JOIN .. TEXT_FREE:format(Free()))
-    note:SetWidth(math.max(1, math.ceil(note.text:GetStringWidth())))
+    note.text:SetText(Parts.Coins(GetMoney()))
+    goldWidth = math.max(1, math.ceil(note.text:GetStringWidth()))
+    note:SetWidth(goldWidth)
+end
+
+local function Chrome()
+    local header = S.Get("goldPosition") == "header"
+    footerHeight = header and 0 or FOOTER
+    brand:SetShown(not header)
+    window.note:ClearAllPoints()
+    local grip = window.resizeGrip
+    grip:ClearAllPoints()
+    if header then
+        grip:SetSize(PAD, PAD)
+        grip:SetPoint("BOTTOMRIGHT")
+        window.note:SetPoint("RIGHT", firstTitleButton, "LEFT", -PAD, 0)
+    else
+        grip:SetSize(GRIP_SIZE, GRIP_SIZE)
+        grip:SetPoint("BOTTOMRIGHT", -GRIP_INSET, GRIP_INSET)
+        window.note:SetPoint("BOTTOMRIGHT", -GOLD_INSET, GRIP_INSET)
+    end
+    actions:ClearAllPoints()
+    actions:SetPoint("BOTTOMLEFT", PAD, footerHeight)
+    actions:SetPoint("BOTTOMRIGHT", -PAD, footerHeight)
+    Gold()
 end
 
 local function MoveText(where)
@@ -107,12 +133,18 @@ local function Actions()
 end
 
 local function TitleNeed()
-    if titleNeed then return titleNeed end
+    local extra = footerHeight == 0 and goldWidth + PAD or 0
+    if titleNeed then return titleNeed + extra end
     local left, right = window:GetLeft(), window:GetRight()
     local titleRight, buttonsLeft = window.title:GetRight(), firstTitleButton:GetLeft()
-    if not (left and right and titleRight and buttonsLeft) then return C.TITLE_MIN_W end
+    if not (left and right and titleRight and buttonsLeft) then return C.TITLE_MIN_W + extra end
     titleNeed = (titleRight - left) + C.TOOL_GAP + (right - buttonsLeft)
-    return titleNeed
+    return titleNeed + extra
+end
+
+local function WindowWidth(columns)
+    return math.max(Grid.Width(columns) + 2 * PAD, C.SEARCH_MIN_W + PAD + C.BAR_ARROW_W
+        + BagBar.Width(barBags) + BagBar.Width(ALL_BAGS) + 2 * PAD, TitleNeed())
 end
 
 local function SizesChanged()
@@ -143,9 +175,14 @@ local function LayoutFlyout()
     Layout.Dim(flyoutView)
 end
 
+local function PaintBags()
+    BagBar.Paint(summary)
+    if expanded then BagBar.Paint(bar) end
+end
+
 local function Draw(drawn)
     local columns = Columns()
-    local top = C.PAD
+    local top = PAD
     Layout.Reset(view)
     if S.Get("categories") then
         top = top + Layout.Categories(view, ALL_BAGS, columns, top, only, drawn)
@@ -157,40 +194,65 @@ local function Draw(drawn)
         top = top + Layout.ByBag(view, C.BAGS, columns, top, drawn, reagents and REAGENT_LIST or nil)
     end
     Layout.Done(view)
-    local width = math.max(Grid.Width(columns) + 2 * C.PAD, C.SEARCH_MIN_W + C.TOOL_GAP
-        + BagBar.Width(barBags) + 2 * C.PAD, TitleNeed())
-    content:SetSize(width, top + C.PAD)
+    local width = WindowWidth(columns)
+    content:SetSize(width, top + PAD)
     actions.was = Actions()
-    window:SetSize(width, HEADER + C.BAG_ROW_H + top + C.PAD + actions.was + FOOTER)
+    window:SetSize(width, HEADER + ROW_H + top + PAD + actions.was + footerHeight)
     Layout.Dim(view)
-    BagBar.Paint(bar)
+    PaintBags()
     LayoutFlyout()
-    Footer()
     Painted()
 end
 
-local function BarBags()
-    wipe(barBags)
-    local hidden = S.Get("barMode") == "hidden"
-    if expanded or not hidden then
-        for _, bag in ipairs(ALL_BAGS) do barBags[#barBags + 1] = bag end
+local function Expand(show, deferPaint)
+    expanded = show
+    summary.expanded = show
+    bar:SetShown(show)
+    arrow.label:SetText(show and ">" or "<")
+    search:ClearAllPoints()
+    search:SetPoint("LEFT", window, "TOPLEFT", PAD, -(HEADER + PAD + C.BAR_SLOT / 2))
+    search:SetPoint("RIGHT", show and bar or arrow, "LEFT", -PAD, 0)
+    if not deferPaint then PaintBags() end
+end
+
+local function ToggleBar()
+    Expand(not expanded)
+    if not expanded and only then
+        only, bar.only = nil, nil
+        Draw()
     end
-    if hidden then barBags[#barBags + 1] = C.BAG_TOGGLE end
-    if S.Get("keyringSection") and Grid.Size(C.KEYRING) > 0 then barBags[#barBags + 1] = C.KEYRING end
-    return barBags
+end
+
+local function EnterBar()
+    if barMode == "hover" and not expanded then Expand(true) end
+end
+
+local function CollapseAway()
+    collapsePending = false
+    if expanded and not only and barMode == "hover"
+        and not (bar:IsMouseOver() or arrow:IsMouseOver() or summary:IsMouseOver()) then
+        Expand(false)
+    end
+end
+
+local function LeaveBar()
+    if barMode ~= "hover" or collapsePending then return end
+    collapsePending = true
+    C_Timer.After(0, CollapseAway)
 end
 
 local function Relayout()
     SizesChanged()
+    Chrome()
     local mode = S.Get("barMode")
-    if mode == "hidden" and not expanded then only = nil end
-    bar.only, bar.expanded = only, expanded
-    bar.hover = mode == "hover"
-    bar:SetAlpha(bar.hover and not bar:IsMouseOver() and 0 or 1)
-    BagBar.Set(bar, BarBags())
-    search:ClearAllPoints()
-    search:SetPoint("TOPLEFT", window, "TOPLEFT", C.PAD, -(HEADER + (C.BAG_ROW_H - St.SEARCH_H) / 2))
-    search:SetPoint("RIGHT", bar, "LEFT", -C.TOOL_GAP, 0)
+    if barMode ~= mode then barMode, expanded, only = mode, mode == "always", nil end
+    wipe(barBags)
+    barBags[1] = C.BAG_TOGGLE
+    if S.Get("keyringSection") and Grid.Size(C.KEYRING) > 0 then barBags[2] = C.KEYRING end
+    bar.only = only
+    BagBar.Set(summary, barBags, nil, true)
+    BagBar.Set(bar, ALL_BAGS, nil, true)
+    Expand(expanded, true)
     if not S.Get("keyringSection") then flyout:Hide() end
     Draw()
 end
@@ -216,8 +278,7 @@ local function Redraw()
             Grid.Redraw(C.KEYRING)
             Layout.Dim(flyoutView)
         end
-        BagBar.Paint(bar)
-        Footer()
+        PaintBags()
         if Actions() ~= actions.was then Draw() else Painted() end
     end
     wipe(dirty)
@@ -272,7 +333,13 @@ local function OnEvent(_, event, bag, slot)
     elseif event == "BAG_UPDATE_COOLDOWN" then
         Grid.Each(Button.Cooldown, MINE)
     elseif event == "PLAYER_MONEY" then
-        Footer()
+        local before = goldWidth
+        Gold()
+        if footerHeight == 0 and before ~= goldWidth then
+            local width = WindowWidth(Columns())
+            content:SetWidth(width)
+            window:SetWidth(width)
+        end
     elseif event == "BAG_UPDATE_DELAYED" then
         RedrawSoon()
     elseif event == "GET_ITEM_INFO_RECEIVED" then
@@ -305,6 +372,7 @@ local function OnHide()
     events:UnregisterAllEvents()
     Grid.Each(ClearNew, MINE)
     B.focus = nil
+    if barMode == "hover" then expanded = false end
     if only then
         only = nil
         relayout = true
@@ -373,10 +441,7 @@ local function Picked(bag, kind)
         flyout:SetShown(not flyout:IsShown())
         return LayoutFlyout()
     end
-    if kind == "toggle" then
-        expanded = not expanded
-        return Relayout()
-    end
+    if kind == "toggle" then return ToggleBar() end
     only = only ~= bag and bag or nil
     bar.only = only
     Draw()
@@ -449,8 +514,6 @@ end
 local function BuildActions()
     actions = CreateFrame("Frame", nil, window)
     actions:SetHeight(C.TOOL_H)
-    actions:SetPoint("BOTTOMLEFT", C.PAD, FOOTER)
-    actions:SetPoint("BOTTOMRIGHT", -C.PAD, FOOTER)
     sellJunk = ns.Button(actions, "", ACTION_W * 2, BUTTON_H, SellJunk)
     sellJunk:SetPoint("LEFT")
     moveMatches = ns.Button(actions, TEXT_SELL, ACTION_W, BUTTON_H, MoveMatching)
@@ -467,6 +530,18 @@ local function EnumerateOwn()
     return ipairs(ownList)
 end
 
+local function BuildBar()
+    summary = BagBar.New(window, Picked, Hovered)
+    summary:SetPoint("TOPRIGHT", window, "TOPRIGHT", -PAD, -(HEADER + PAD))
+    summary.free, summary.enter, summary.leave = Free, EnterBar, LeaveBar
+    arrow = BagBar.Arrow(window, summary, ToggleBar)
+    arrow:SetScript("OnEnter", EnterBar)
+    arrow:SetScript("OnLeave", LeaveBar)
+    bar = BagBar.New(window, Picked, Hovered)
+    bar:SetPoint("RIGHT", arrow, "LEFT")
+    bar.leave = LeaveBar
+end
+
 local function Build()
     window = Parts.Window(START_W, START_H, POSITION, SPOT)
     window.backdrop:Paint(1)
@@ -475,6 +550,7 @@ local function Build()
     window.padPage = Page
     window.padPassBack = B.Takeover.GameOpen
     local close = Parts.TitleBar(window, TEXT_TITLE, "", PAGE)
+    BagBar.AlignTitle(window, HEADER)
     local sort = TitleButton(TEXT_SORT, close, nil, TEXT_SORT)
     sort:SetPoint("RIGHT", close, "LEFT", -St.BAR_GAP, 0)
     sort:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -484,10 +560,9 @@ local function Build()
     local alts = TitleButton(TEXT_ALTS, viewButton, OpenAlts, TEXT_ALTS, AltsTip)
     firstTitleButton = alts
     window.subtitle:SetPoint("RIGHT", alts, "LEFT", -St.BAR_GAP, 0)
-    Parts.FooterBrand(window, PAGE)
+    brand = Parts.FooterBrand(window, PAGE)
     window.note = Parts.FooterNote(window, "", GoldEnter)
-    bar = BagBar.New(window, Picked, Hovered)
-    bar:SetPoint("TOPRIGHT", window, "TOPRIGHT", -C.PAD, -(HEADER + (C.BAG_ROW_H - C.BAR_SLOT) / 2))
+    BuildBar()
     search = Parts.SearchBox(window, TEXT_SEARCH, Window.Search)
     if B.query then search:SetText(B.query) end
     search:SetHeight(St.SEARCH_H)
@@ -495,8 +570,8 @@ local function Build()
     search:HookScript("OnLeave", GameTooltip_Hide)
     search.padClick = search.SetFocus
     content = CreateFrame("Frame", nil, window)
-    content:SetPoint("TOPLEFT", 0, -(HEADER + C.BAG_ROW_H))
-    view = Layout.New(content, SORT_KIND)
+    content:SetPoint("TOPLEFT", 0, -(HEADER + ROW_H))
+    view = Layout.New(content, SORT_KIND, PAD)
     BuildFlyout()
     BuildActions()
     events = CreateFrame("Frame")

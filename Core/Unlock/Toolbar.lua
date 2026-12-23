@@ -179,9 +179,13 @@ local function GuidesRow(f, y)
 end
 
 local function SetView(view)
+    if not view then wipe(placement.sessionHidden) end
     placement.view = view
     UI.ClearMoverSelection()
-    for _, item in ipairs(placement.items) do Fade(item, Filtered(item)) end
+    for _, item in ipairs(placement.items) do
+        item.pressed, item.dragTarget = nil, nil
+        Fade(item, Filtered(item))
+    end
     H.RefreshPanel()
     if configToolbar then configToolbar._reminders._refreshValue() end
 end

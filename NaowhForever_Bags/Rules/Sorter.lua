@@ -1,4 +1,4 @@
--- Sorter.lua: NF's own sort: merges part stacks, packs everything to the front, then orders it a batch of moves at a time, fills special bags and the reagent bag with what they take, never moves an item into a bag that refuses it, a locked item or one in a section set to Ignore Sort, and keeps the last sort to undo (Bags.Sorter).
+-- Sorter.lua: NF's own sort: merges part stacks, packs everything to the front (or the back), then orders it a batch of moves at a time, fills special bags and the reagent bag with what they take, never moves an item into a bag that refuses it, a locked item or one in a section set to Ignore Sort, and keeps the last sort to undo (Bags.Sorter).
 local ns = _G.NaowhForever
 
 local GetContainerItemInfo = C_Container.GetContainerItemInfo
@@ -75,6 +75,11 @@ local function Kept(kind, info, bag, slot)
     return Lock.Is(info.itemID) or (kind ~= nil and Sections.Holds(kind, bag, slot))
 end
 
+local function Reverse(list)
+    local n = #list
+    for i = 1, math.floor(n / 2) do list[i], list[n + 1 - i] = list[n + 1 - i], list[i] end
+end
+
 local function Read(bags, kind)
     wipe(slots)
     for _, bag in ipairs(bags) do
@@ -93,6 +98,7 @@ local function Read(bags, kind)
             end
         end
     end
+    if snapshot.fromEnd then Reverse(slots) end
 end
 
 local function Reagent(id)
@@ -401,6 +407,7 @@ function Sorter.Run(kind, bags, done)
     bags = { unpack(bags) }
     local game = S.Get("sorter") == "blizzard"
     local keep = not game and kind or nil
+    snapshot.fromEnd = S.Get("sortFromEnd")
     Read(bags, keep)
     Remember(kind, bags, keep)
     snapshot.undoing = false

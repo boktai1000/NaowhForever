@@ -359,6 +359,8 @@ local function DeclareJournal()
         summary = OpacitySummary("splitsAlpha"),
         studio = J.SplitsDisplay and J.SplitsDisplay.studio,
         rows = {
+            { key = "splitsEveryRaid", label = "Show in Every Raid", toggle = true,
+              help = "Off, the panel only opens in Hyjal Summit." },
             { key = "splitsWidth", label = "Width", slider = SPLITS_WIDTH },
             { key = "splitsAlpha", label = "Opacity", slider = OPACITY_RANGE, unit = "%", scale = TO_FRACTION,
               help = "How solid the Speedrun Splits panel is." },

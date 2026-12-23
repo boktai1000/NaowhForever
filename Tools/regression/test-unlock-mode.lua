@@ -762,7 +762,33 @@ Fire(RowOf("Combat Timer"), "OnClick")
 Flush()
 Check(tag.item == timerMover._placement and RowOf("Combat Timer").fill:IsShown(), "a click on a row selects it, lit")
 
-Check(not RowOf("Swing Timer").eye and panel.count:GetText() == "3", "no eye: every element stays on screen to move")
+do
+    local function Eye(label)
+        Fire(RowOf(label).eye, "OnClick")
+        Flush()
+    end
+    Check(RowOf("Swing Timer").eye.icon.texture == "eye" and panel.count:GetText() == "3", "every row has an eye")
+    Eye("Combat Timer")
+    Check(timer:GetAlpha() == 0 and not tag:IsShown() and not timerMover._placement.selected, "hide releases selection")
+    Check(RowOf("Combat Timer").eye.icon.texture == "eye_off" and panel.count:GetText() == "3", "hidden row stays available")
+    Fire(RowOf("Combat Timer"), "OnClick")
+    UI.StartMoverDrag(timerMover)
+    Check(not timerMover._placement.selected and not timerMover._placement.dragging, "a hidden plate cannot be selected or dragged")
+    timer:SetAlpha(0.4)
+    Check(timer:GetAlpha() == 0, "module updates keep it hidden")
+    panel.search:SetText("combat")
+    Flush()
+    Check(#Rows() == 1 and RowOf("Combat Timer"), "find a hidden row after recycling")
+    Eye("Combat Timer")
+    Check(timer:GetAlpha() == 0.4, "show restores the latest alpha")
+    timer:SetAlpha(1)
+    panel.search:SetText("")
+    Flush()
+    combat = true
+    Eye("Swing Timer")
+    combat = false
+    Check(swing:GetAlpha() == 1, "no changes during combat")
+end
 
 Fire(RowOf("Combat Timer").lock, "OnClick")
 Flush()
@@ -810,7 +836,40 @@ Fire(toolbar._elements, "OnClick")
 Check(not panel:IsShown() and settings.elementsPanel == false, "Elements hides the panel, and it stays hidden")
 Fire(toolbar._elements, "OnClick")
 Check(panel:IsShown() and settings.elementsPanel == true, "and shows it again")
+do
+    local eye = RowOf("Swing Timer").eye
+    Fire(eye, "OnClick")
+    Flush()
+    local x, y = Center(timer)
+    UI.ClearMoverSelection()
+    Fire(swingMover, "OnMouseDown", "LeftButton")
+    timerMover.mouseOver = true
+    Fire(swingMover, "OnDragStart")
+    Check(not ns.HudEditor.placement.dragging, "a press on empty space does not acquire a mover later")
+    Fire(swingMover, "OnDragStop")
+    Fire(swingMover, "OnMouseUp", "LeftButton")
+    meterMover.mouseOver = true
+    meterMover.GetFrameStrata = function() return "LOW" end
+    Click(swingMover, "LeftButton")
+    Check(timerMover._placement.selected, "click through a hidden element selects the top visible mover underneath")
+    meterMover.GetFrameStrata, meterMover.mouseOver = nil, false
+    cursor.x, cursor.y = x, y
+    Fire(swingMover, "OnMouseDown", "LeftButton")
+    Fire(swingMover, "OnDragStart")
+    timerMover.mouseOver = false
+    cursor.x = x + 42
+    Drive()
+    Fire(swingMover, "OnDragStop")
+    Fire(swingMover, "OnMouseUp", "LeftButton")
+    Check(Near(Center(timer), x + 42) and not ns.HudEditor.placement.dragging, "drag stays with underlying mover after leaving it")
+    toolbar._reminders.set(true)
+    toolbar._reminders.set(false)
+    Flush()
+    Check(swing:GetAlpha() == 0 and RowOf("Swing Timer").eye.icon.texture == "eye_off", "session hide survives view changes")
+end
 ns.HideUnlockMode()
+Check(swing:GetAlpha() == 1 and not next(ns.HudEditor.placement.sessionHidden) and not settings.hidden,
+    "leaving shows the element without saving a preference")
 Check(not panel:IsShown(), "leaving the HUD Editor hides the panel")
 
 -- Reminders Only: the HUD Editor opens on the HUD with the boss reminders left out; the switch
@@ -850,6 +909,7 @@ Check(timer:GetAlpha() == 0, "the module setting its own alpha does not bring a 
 local alerts, alertsMover = Display("Alerts", 40, 20, 0, -200)
 local member = NewFrame("Frame", UIParent)
 UI.SetMoverExtras(alertsMover, function() return { member } end)
+Check(member:GetAlpha() == 0, "an extra bound after the plate was faded disappears immediately")
 local flash = { state = "stopped" }
 function flash:IsPlaying() return self.state == "playing" end
 function flash:IsPaused() return self.state == "paused" end
@@ -870,6 +930,16 @@ toolbar._reminders.set(false)
 Check(member:GetAlpha() == health and flash.state == "playing",
     "shown again, the alert gets back the alpha its module set, untouched (it may be secret), and the blink plays")
 member:SetAlpha(1)
+Flush()
+do
+    local lateAlert = NewFrame("Frame", UIParent)
+    lateAlert:SetAlpha(0.6)
+    Fire(RowOf("Alerts").eye, "OnClick")
+    UI.SetMoverExtras(alertsMover, function() return { member, lateAlert } end)
+    Check(lateAlert:GetAlpha() == 0 and member:GetAlpha() == 0, "a new member respects the eye on a hidden stack")
+    Fire(RowOf("Alerts").eye, "OnClick")
+    Check(lateAlert:GetAlpha() == 0.6 and member:GetAlpha() == 1, "refreshing extras preserves each original alpha")
+end
 flash:Stop()
 toolbar._reminders.set(true)
 toolbar._reminders.set(false)
@@ -878,6 +948,7 @@ toolbar._reminders.set(true)
 alertsMover:Hide()
 blinkerMover:Hide()
 local late, lateMover = Display("Late Element", 40, 40, 100, 100)
+Flush()
 Check(late:GetAlpha() == 0 and #Rows() == 1, "an element made while it is on is faded too")
 lateMover:Hide()
 local late2, late2Mover = Display("Late Element", 40, 40, 100, 100)

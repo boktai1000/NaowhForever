@@ -15,6 +15,7 @@ local MIN_MAX_H, SCREEN_SHARE = 300, 0.6
 local PLACE = { "RIGHT", "RIGHT", -60, 160 }
 local SETTINGS_PAGE = "Dungeon Journal/Journal"
 local SETTINGS_CARD = "speedrunSplits"
+local SPEEDRUN_RAID = "HyjalSummit"
 local BUTTON_W, BUTTON_GAP = 56, 4
 
 local MOVER_LABEL = "Speedrun Splits"
@@ -31,6 +32,9 @@ local unlocked
 local ticker
 local bosses, entries = {}, {}
 local kills
+
+local SplitsPanel = {}
+J.SplitsPanel = SplitsPanel
 
 local function On()
     return Splits.On()
@@ -175,15 +179,24 @@ local function Build()
     panel:Hide()
 end
 
-local function Wanted()
+local function OpensHere(arriving)
+    local raid, run = Splits.Here(), Splits.Run()
+    if not raid then return Splits.Running() end
+    if raid.key == SPEEDRUN_RAID or S.Get("splitsEveryRaid") then return true end
+    if not run or run.dungeon ~= raid.key then return false end
+    return not run.ended or (run.done ~= nil and not arriving and SplitsPanel.IsShown())
+end
+
+local function Wanted(arriving)
     if not On() then return false end
     if unlocked then return true end
-    return not closed and (Splits.Here() ~= nil or Splits.Running())
+    return not closed and OpensHere(arriving)
 end
 
 local function Refresh(kind)
-    if kind == "place" and Splits.Here() then closed = nil end
-    if not Wanted() then
+    local arriving = kind == "place"
+    if arriving and Splits.Here() and OpensHere(arriving) then closed = nil end
+    if not Wanted(arriving) then
         if panel then Hide() end
         return
     end
@@ -198,12 +211,10 @@ local function Refresh(kind)
     Draw()
 end
 
-local function OnSettingChanged(key)
-    if panel and key ~= "splitsPos" and key:find("^splits") then Refresh() end
+local function OnSettingChanged(key, value)
+    if key == "splitsEveryRaid" and value then closed = nil end
+    if (panel and key ~= "splitsPos" and key:find("^splits")) or key == "splitsEveryRaid" then Refresh() end
 end
-
-local SplitsPanel = {}
-J.SplitsPanel = SplitsPanel
 
 function SplitsPanel.IsShown()
     return panel ~= nil and panel:IsShown()

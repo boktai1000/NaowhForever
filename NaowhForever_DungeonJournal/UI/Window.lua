@@ -797,7 +797,8 @@ local function SettingChanged(key)
     else
         if key == "listHidden" then Arrange() end
         if key == "favourites" then PlaceFavourites() end
-        if key == "hideCompleted" or key == "hideUnconfirmed" or key == "hiddenQuests" or key == "showHiddenQuests" then
+        if key == "hideCompleted" or key == "hideUnconfirmed" or key == "hideUnavailable" or key == "hiddenQuests"
+                or key == "showHiddenQuests" then
             List.Layout()
         end
         Filters.Paint()

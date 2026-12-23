@@ -337,6 +337,7 @@ ns = { LoadOnFirstUse = function() end, L = dofile("Tools/regression/locale_stub
         end
         return all["Player-1-SELF"]
     end, Style = dofile("Tools/regression/shared_style.lua"), Parts = { Logo = function(parent, page) logoPage = page; return Widget(parent) end,
+        ZoomGrip = function(window) window.resizeGrip = Widget(window) return window.resizeGrip end,
         Coins = function(copper) return "<coins " .. copper .. ">" end }, Settings = {
         Group = function() return {} end, Look = function() return {} end,
         Page = function() return { Window = Noop, Card = Noop } end } },

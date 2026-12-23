@@ -72,14 +72,6 @@ local function HoldPlay(item, group)
     if item.fadeAlpha and not item.fading then Pause(item, group) end
 end
 
-local function Frames(item)
-    local frames = { item.frame }
-    if item.extras then
-        for _, frame in ipairs(item.extras()) do frames[#frames + 1] = frame end
-    end
-    return frames
-end
-
 local function Hook(item, frame)
     item.hooked = item.hooked or {}
     local hooked = item.hooked
@@ -95,6 +87,22 @@ local function Hook(item, frame)
     end
 end
 
+local function FadeFrame(item, frame)
+    if item.faded[frame] then return end
+    Hook(item, frame)
+    item.faded[frame] = true
+    item.fadeAlpha[frame] = frame:GetAlpha()
+    item.fading = true
+    for _, group in ipairs({ frame:GetAnimationGroups() }) do Pause(item, group) end
+    frame:SetAlpha(0)
+    item.fading = nil
+end
+
+local function FadeExtras(item)
+    if not item.faded or not item.extras then return end
+    for _, frame in ipairs(item.extras()) do FadeFrame(item, frame) end
+end
+
 local function Fade(item, faded)
     if faded == (item.fadeAlpha ~= nil) then return end
     if not faded then
@@ -108,15 +116,8 @@ local function Fade(item, faded)
         return
     end
     item.fadeAlpha, item.faded, item.paused = {}, {}, {}
-    item.fading = true
-    for _, frame in ipairs(Frames(item)) do
-        Hook(item, frame)
-        item.faded[frame] = true
-        item.fadeAlpha[frame] = frame:GetAlpha()
-        for _, group in ipairs({ frame:GetAnimationGroups() }) do Pause(item, group) end
-        frame:SetAlpha(0)
-    end
-    item.fading = nil
+    FadeFrame(item, item.frame)
+    FadeExtras(item)
     if item.onFaded then item.onFaded() end
 end
 
@@ -147,7 +148,7 @@ end
 
 local function Clicked(item, handle, button)
     if not placement.active or InCombatLockdown() or item.dragging or item.dragged or Filtered(item) then return end
-    if button ~= "LeftButton" then return end
+    if button ~= "LeftButton" or not handle:IsVisible() then return end
     if placement.picking then
         PickTarget(item)
     elseif IsShiftKeyDown() then
@@ -157,6 +158,25 @@ local function Clicked(item, handle, button)
     else
         UI.SelectMover(handle)
     end
+end
+
+local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6,
+    FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+
+local function PressTarget(item)
+    if not placement.active or InCombatLockdown() then return end
+    if not placement.sessionHidden[item.label] then return item end
+    local best, strata, level = nil, 0, 0
+    for _, other in ipairs(placement.items) do
+        local h = other.handle
+        if not Filtered(other) and h:IsVisible() and h:IsMouseOver() then
+            local rank, height = STRATA[h:GetFrameStrata()] or STRATA.MEDIUM, h:GetFrameLevel()
+            if rank > strata or (rank == strata and height >= level) then
+                best, strata, level = other, rank, height
+            end
+        end
+    end
+    return best
 end
 
 local function HandleScripts(item, handle)
@@ -171,12 +191,33 @@ local function HandleScripts(item, handle)
         item.hovered = false
         Refresh(item)
     end)
-    handle:SetScript("OnMouseDown", function() item.dragged = nil end)
-    handle:SetScript("OnMouseUp", function(_, button) Clicked(item, handle, button) end)
-    handle:SetScript("OnDragStart", function() UI.StartMoverDrag(handle) end)
-    handle:SetScript("OnDragStop", function() UI.StopMoverDrag(handle) end)
+    handle:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" then return end
+        item.pressed = PressTarget(item)
+        if item.pressed then item.pressed.dragged = nil end
+    end)
+    handle:SetScript("OnMouseUp", function(_, button)
+        if button ~= "LeftButton" then return end
+        local target = item.pressed
+        item.pressed = nil
+        if target and placement.byLabel[target.label] == target then
+            Clicked(target, target.handle, button)
+        end
+    end)
+    handle:SetScript("OnDragStart", function()
+        local target = item.pressed
+        if not target or placement.byLabel[target.label] ~= target then return end
+        item.dragTarget = target
+        UI.StartMoverDrag(target.handle)
+    end)
+    handle:SetScript("OnDragStop", function()
+        local target = item.dragTarget or item
+        item.dragTarget = nil
+        UI.StopMoverDrag(target.handle)
+    end)
     handle:HookScript("OnHide", function()
-        StopDrag(item)
+        StopDrag(item.dragTarget or item)
+        item.pressed, item.dragTarget = nil, nil
         item.hovered = false
         if placement.selected == item then UI.ClearMoverSelection() end
         H.RefreshPanel()
@@ -232,7 +273,9 @@ end
 
 -- Frames shown with an element but not inside it (the alerts beside the Alerts mover) fade with it.
 function UI.SetMoverExtras(mover, extras)
-    mover._placement.extras = extras
+    local item = mover._placement
+    item.extras = extras
+    FadeExtras(item)
 end
 
 function UI.SetMoverReminder(mover, onFaded)

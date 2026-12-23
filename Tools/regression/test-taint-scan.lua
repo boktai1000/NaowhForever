@@ -44,8 +44,8 @@ local FRAME_ALLOWED = {
         why = "the roll container (not protected) stops taking clicks while our bars stand in for it; clicks back on when they go",
         calls = { ["GroupLootContainer:EnableMouse"] = 2 } },
     ["NaowhForever_Professions/UI/Takeover.lua"] = {
-        why = "pinned under ours out of combat (its SetPoint called from the metatable, past window movers' hooks)",
-        calls = { ["ProfessionsFrame:ClearAllPoints"] = 1 } },
+        why = "pinned under ours and scaled with it, out of combat (its SetPoint and SetScale called from the metatable, past window movers' hooks)",
+        calls = { ["ProfessionsFrame:ClearAllPoints"] = 2 } },
     ["NaowhForever_BiS/InspectPanel/InspectPanel.lua"] = {
         why = "the inspect window (no secure frames) a pane wider, on Forever as tall as the character panel, its two slot columns hung lower, its model fitted to the box between them and its weapons centered under it, its tabs' frames and inset kept left; put back off",
         calls = { ["InspectFrame:SetWidth"] = 1, ["InspectFrame:SetHeight"] = 1, ["InspectFrame.Inset:SetPoint"] = 1,

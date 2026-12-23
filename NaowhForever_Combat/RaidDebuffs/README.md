@@ -4,7 +4,7 @@ A bar of the raid debuffs you pick (Sunder Armor, Faerie Fire, the warlock curse
 Shout, ...), one icon each, on your target. A debuff that is up shows bright, with its stacks and
 time left; a missing one shows dimmed. Highlight Missing turns that round: missing debuffs light up
 with a red edge and the ones already up fade. Its settings page is Raid Debuffs/Settings, placed
-under Dungeons & Groups > Group Tools. Off by default (`enabled` in the `raidDebuffs` store, from
+under Raid Tools > Debuff Bar. Off by default (`enabled` in the `raidDebuffs` store, from
 `ns.FEATURES.raidDebuffs`).
 
 Show picks where the bar shows: In a Raid (the default) is inside a raid instance only, In a Group
@@ -13,6 +13,17 @@ is any party or raid group except in a battleground or arena, and Always is ever
 Debuffs per Row wraps the bar downwards. Grow Left starts each row at the right edge.
 Only Show Missing leaves each active debuff's place blank while the game permits access to aura
 slots. During restricted periods the bar uses Highlight Missing until access returns.
+
+The countdown is centered. Stack Position places the count on any edge or corner.
+Choose a font and text size separately for the countdown and stacks. A size of 0 follows the icon size.
+The countdown keeps its font and size when Glow When Red is on.
+Only My Class keeps selected effects the character's class can maintain, from any caster.
+Class groups shared effects together. Spell can pin one selected spell before the alphabetical list.
+Player uses the caster of the longest remaining effect, with unknown names last. The order freezes
+in combat or under aura restrictions and refreshes when both clear.
+
+Glow When Red uses the game's duration binding for the border and its cooldown for the countdown.
+Glow Only for My Class limits the border to the same effects as Only My Class without hiding any icons.
 
 ## Layout
 

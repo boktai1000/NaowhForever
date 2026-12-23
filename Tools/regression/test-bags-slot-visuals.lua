@@ -12,23 +12,25 @@ local function Region()
     function r:SetPoint(point, x, y) self.point, self.x, self.y = point, x, y end
     function r:SetCountdownFont(name) self.countdown = name end
     function r:SetAlpha(a) self.alpha = a end
+    function r:Show() self.hidden = false end
+    function r:Hide() self.hidden = true end
     function r:SetTexCoord(c) self.crop = c end
     function r:AddMaskTexture() self.masked = true end
     function r:RemoveMaskTexture() self.masked = false end
     function r:CreateTexture() return Region() end
     return r
 end
-local family, bag, color = 0, 5
+local family, bag, color, empty, quest = 0, 5, nil, false, { isQuestItem = false }
 local cooldownFont = Region()
-local B = { C = { SLOT = 37, MARK_IN = 2, ICON_ZOOM = 0.12, REAGENT_BAG = 5 }, Themes = { Slot = function() return {} end },
+local B = { C = { SLOT = 37, MARK_IN = 2, ICON_ZOOM = 0.08, DIM_ALPHA = 0.25, REAGENT_BAG = 5 }, Themes = { Slot = function() return {} end, Dim = noop },
     Settings = { Get = function(key) return settings[key] end }, Items = { Facts = noop } }
 local env = setmetatable({
     NaowhForever = { Bags = B, THEME = {}, L = tostring, Font = Region,
-        UI = { FontPath = tostring }, Shared = { Style = {}, Parts = { HudFont = function(fs, _, size) fs.size = size end } },
+        UI = { FontPath = tostring }, Shared = { Style = { FOREVER_GOLD_RGB = { r = 6 } }, Parts = { HudFont = function(fs, _, size) fs.size = size end } },
         Border = function() return { SetColor = function(_, red) color = red end } end },
     C_Container = { GetContainerNumFreeSlots = function() return 1, family end,
-        GetContainerItemInfo = function() return { quality = 3, iconFileID = 10 } end,
-        GetContainerItemQuestInfo = noop },
+        GetContainerItemInfo = function() return not empty and { quality = 3, iconFileID = 10 } or nil end,
+        GetContainerItemQuestInfo = function() return quest end },
     bit = { band = function(value) return value % 4 end }, ITEM_QUALITY_COLORS = { [3] = { r = 5 } },
     SetItemButtonCount = noop, SetItemButtonDesaturated = noop,
     SetItemButtonTexture = function(button) button.icon:SetTexCoord(0) end,
@@ -41,6 +43,9 @@ local env = setmetatable({
         button.IconQuestTexture, button.IconOverlay, button.Cooldown = Region(), Region(), Region()
         button.IconOverlay2, button.Highlight, button.HighlightTexture = Region(), Region(), Region()
         button.NewItemTexture, button.flash, button.rim = Region(), Region(), false
+        -- The game's item button shows its border with the quality, and its SetAlpha sets the border's alpha.
+        function button:SetItemButtonQuality(quality) if quality then self.IconBorder:Show() else self.IconBorder:Hide() end end
+        function button:SetAlpha(a) self.IconBorder:SetAlpha(a) end
         return button
     end,
 }, { __index = _G })
@@ -58,8 +63,24 @@ assert(cooldownFont.size == 9 and b.marks.level.size == 16)
 settings.squareIcons, settings.slotSize, settings.stackSize, settings.font = true, 56, 17, "custom"
 B.Button.Size(b)
 B.Button.Draw(b)
-assert(b.size == 56 and b.icon.masked == false and b.icon.crop == 0.12 and b.IconBorder.alpha == 0)
+B.Button.Dim(b, false)
+assert(b.size == 56 and b.icon.masked == false and b.icon.crop == 0.08 and b.IconQuestTexture.crop == 0.08)
+assert(b.IconBorder.hidden)
+B.Button.Dim(b, true)
+assert(b.IconBorder.hidden)
 assert(b.Count.font == "custom" and b.Count.size == 17 and color == 5)
+
+-- The crop takes the quest border's frame off, so a square quest item's own border is gold.
+for _, info in ipairs({ { isQuestItem = true }, { isQuestItem = false, questID = 7 } }) do
+    quest = info
+    B.Button.Draw(b)
+    assert(color == 6)
+end
+settings.squareIcons = false
+B.Button.Draw(b)
+assert(color == 0)
+settings.squareIcons, quest = true, { isQuestItem = false }
+
 settings.specialtyColors = true
 B.Button.Draw(b)
 assert(color == 1)
@@ -72,7 +93,16 @@ end
 settings.squareIcons, settings.specialtyColors = false, false
 B.Button.Size(b)
 B.Button.Draw(b)
-assert(b.icon.masked and b.IconBorder.alpha == 1 and color == 0)
+B.Button.Dim(b, false)
+assert(b.icon.masked and not b.IconBorder.hidden and b.IconBorder.alpha == 1 and color == 0)
+assert(b.icon.crop == 0 and b.IconQuestTexture.crop == 0)
+
+-- An empty slot's art has the same rounded corners, so it is cropped too.
+settings.squareIcons, empty = true, true
+B.Button.Size(b)
+B.Button.Draw(b)
+assert(b.icon.crop == 0.08 and b.IconBorder.hidden)
+settings.squareIcons, empty = false, false
 
 -- A guild bank slot has no marks or cooldown, but takes the same look.
 local guild = env.CreateFrame()
@@ -82,5 +112,5 @@ settings.squareIcons = true
 B.Button.Size(guild)
 B.Button.Texture(guild, 10)
 B.Button.Edge(guild, 3)
-assert(guild.size == 56 and guild.icon.crop == 0.12 and guild.icon.masked == false and color == 5)
+assert(guild.size == 56 and guild.icon.crop == 0.08 and guild.icon.masked == false and color == 5)
 print("PASS bag slot visuals")

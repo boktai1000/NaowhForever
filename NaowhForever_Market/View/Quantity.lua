@@ -22,8 +22,8 @@ local one, number, all
 local Quantity = {}
 Market.Quantity = Quantity
 
-local function NumberTyped(text)
-    local entry, typed = Sell.Focus(), tonumber(text)
+local function NumberTyped(key, text)
+    local entry, typed = Market.Bags.Get(key), tonumber(text)
     if not (entry and typed and typed >= NUMBER_MIN and typed == math.floor(typed)) then return end
     Sell.SetQuantityNumber(entry, typed)
     redraw()
@@ -33,7 +33,9 @@ local function ChipClicked(chip, button)
     local entry = Sell.Focus()
     if not entry then return end
     if chip == number and button == "RightButton" then
-        return ns.PromptText(TEXT_PROMPT, tostring(Sell.QuantityNumber(entry)), NUMBER_LETTERS, NumberTyped)
+        local key = entry.key
+        return ns.PromptText(TEXT_PROMPT, tostring(Sell.QuantityNumber(entry)), NUMBER_LETTERS,
+            function(text) NumberTyped(key, text) end)
     end
     Sell.SetDefaultQuantity(entry, chip.value)
     redraw()
@@ -68,7 +70,7 @@ end
 
 local function Paint(_, entry)
     local count = Sell.QuantityNumber(entry)
-    local picked = not Sell.QuantityTyped(entry) and Sell.DefaultQuantity(entry)
+    local picked = not Sell.OwnQuantity(entry) and Sell.DefaultQuantity(entry)
     PaintChip(all, TEXT_ALL, ALL, picked)
     PaintChip(number, tostring(count), count, picked)
     PaintChip(one, TEXT_ONE, ONE, picked)

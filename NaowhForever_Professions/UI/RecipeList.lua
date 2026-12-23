@@ -190,10 +190,11 @@ end
 local function PlaceTip(row)
     GameTooltip:Show()
     GameTooltip:ClearAllPoints()
-    if win:GetLeft() * win:GetEffectiveScale() >= GameTooltip:GetWidth() * GameTooltip:GetEffectiveScale() then
-        GameTooltip:SetPoint("BOTTOMRIGHT", row, "TOPLEFT", win:GetLeft() - row:GetLeft(), 0)
+    local scale = win:GetEffectiveScale() / GameTooltip:GetEffectiveScale()
+    if win:GetLeft() * scale >= GameTooltip:GetWidth() then
+        GameTooltip:SetPoint("BOTTOMRIGHT", row, "TOPLEFT", (win:GetLeft() - row:GetLeft()) * scale, 0)
     else
-        GameTooltip:SetPoint("BOTTOMLEFT", row, "TOPRIGHT", win:GetRight() - row:GetRight(), 0)
+        GameTooltip:SetPoint("BOTTOMLEFT", row, "TOPRIGHT", (win:GetRight() - row:GetRight()) * scale, 0)
     end
 end
 
