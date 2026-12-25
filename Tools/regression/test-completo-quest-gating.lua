@@ -4,8 +4,9 @@
 -- recipe you know, a level or a reputation past what it is given to, a quest that closes it done or in
 -- your log, or the one it is given until done, or one Forever does not offer yet. One needing more reputation
 -- is "Needs reputation". A closed quest its giver offers is open for good. Taking a quest loses the breadcrumbs and the
--- quests it closes that you could still take, but no choice of one of two. Then the shipped data's gates, with Season of Discovery's
--- versions of classic quests left out, and the zone counts' cost.
+-- quests it closes that you could still take, but no choice of one of two, no other lead-in once you have one, no
+-- repeatable or reopened one, and a grey one only when asked for. What each quest loses is worked out on the first ask.
+-- Then the shipped data's gates, with Season of Discovery's versions of classic quests left out, and the zone counts' cost.
 local function Read(path)
     local f = assert(io.open(path, "rb"))
     local s = f:read("*a"):gsub("\r\n", "\n"); f:close()
@@ -20,10 +21,13 @@ local ALCHEMY, SKINNING, BLACKSMITHING = 171, 393, 164
 local MANA_WELL = 1230564
 local ALCHEMY_INDEX = 1
 local MAGRAM, RATCHET = 93, 470
+local WARRIOR, PALADIN = 1, 2
+local ORC = 2
 
 local account, completed, inLog, professions, spells, standings = {}, {}, {}, {}, {}, {}
 local logIDs = {}
 local rank = 1
+local class, level = WARRIOR, 10
 
 local function Env(ns)
     return setmetatable({
@@ -32,8 +36,8 @@ local function Env(ns)
         GetTime = function() return 0 end,
         UnitFactionGroup = function() return "Alliance" end,
         UnitRace = function() return "Human", "Human", 1 end,
-        UnitClass = function() return "Warrior", "WARRIOR", 1 end,
-        UnitLevel = function() return 10 end,
+        UnitClass = function() return "Class", "CLASS", class end,
+        UnitLevel = function() return level end,
         GetProfessions = function() return professions[1], professions[2] end,
         GetProfessionInfo = function(index)
             return "Profession", nil, rank, 300, 0, 0, index == ALCHEMY_INDEX and ALCHEMY or SKINNING
@@ -64,19 +68,20 @@ ns.CompletoQuestData = {
         [7] = Quest("Rough Wolf Pelts"), [8] = Quest("Camping 101: Alchemy"), [9] = Quest("Kobold Camp Cleanup"),
         [10] = Quest("Elixirs for the Bladeleafs"), [11] = Quest("Broken Tears"), [12] = Quest("Mending Old Wounds"),
         [13] = Quest("Fight for Warsong Gulch"), [14] = Quest("Journey to the Crossroads"),
-        [15] = Quest("Plainstrider Menace"), [16] = Quest("Earth Sapta"), [17] = Quest("Attunement to the Core") },
-    Repeatable = {}, Dungeon = {},
+        [15] = Quest("Plainstrider Menace"), [16] = Quest("Earth Sapta"), [17] = Quest("Attunement to the Core"),
+        [18] = Quest("Candles of Beckoning"), [19] = { "Your Place in the World", 6, 1, 1, ORC, 0, 1429, 40.0, 50.0, "Sam" } },
+    Repeatable = { [18] = true }, Dungeon = {},
     Requires = { [6] = { 5 } },
     Chains = {}, Events = {}, Holidays = {}, FaireSpots = {},
     Exclusive = { { 1, 2, 4 } },
-    Breadcrumb = { [3] = 4 },
+    Breadcrumb = { [3] = 4, [19] = 9 },
     Profession = { [7] = SKINNING, [8] = ALCHEMY, [10] = ALCHEMY },
     Recipe = { [8] = MANA_WELL },
     SkillRank = { [10] = 20 },
     MinReputation = { [11] = { MAGRAM, 3000 } },
     MaxReputation = { [12] = { RATCHET, 0 } },
     MaxLevel = { [13] = 9 },
-    ClosedBy = { [14] = { 15 }, [11] = { 12 }, [12] = { 11 } },
+    ClosedBy = { [14] = { 15 }, [18] = { 15 }, [11] = { 12 }, [12] = { 11 }, [4] = { 1 } },
     Until = { [16] = 15 },
     Unavailable = { [17] = true },
 }
@@ -197,14 +202,22 @@ local function Loses(id, ...)
     end
     return true
 end
+local function Indexed()
+    for i = 1, math.huge do
+        local name, value = debug.getupvalue(Q.LostTo, i)
+        assert(name, "Q.LostTo keeps what each quest loses in loses")
+        if name == "loses" then return value ~= nil end
+    end
+end
 Fresh(nil, { 4 })
+Check(not Indexed(), "what each quest loses is not worked out until it is asked for")
 Check(Q.State(3) == "closed" and Loses(4, 3), "taking a breadcrumb's target loses the breadcrumb you could still take")
 Fresh(nil, { 1 })
 Check(Loses(1, 3), "and so does taking another version of the target")
 Fresh()
 Check(Loses(4, 3), "it is known before the quest is taken too")
 Fresh(nil, { 15 })
-Check(Loses(15, 14), "a quest that closes another loses it")
+Check(Loses(15, 14) and Q.Expected(18, 15) == "open", "a quest that closes another loses it, but not a repeatable one")
 Fresh({ 3 }, { 4 })
 Check(Loses(4), "a breadcrumb you did is not lost")
 Fresh(nil, { 3, 4 })
@@ -213,8 +226,10 @@ Fresh({ 1 }, { 4 })
 Check(Loses(4), "nor one that was closed already")
 Fresh(nil, { 6 })
 Check(Loses(6), "a quest that needs another does not lose it")
-Fresh(nil, { 12 })
-Check(Q.Expected(11, 12) == "open" and Loses(12), "two quests that close each other are a choice, neither is lost")
+Fresh(nil, { 11 })
+Check(Q.Expected(12, 11) == "open" and Loses(11), "two quests that close each other are a choice, neither is lost")
+Fresh(nil, { 1 })
+Check(Q.State(4) == "closed" and Loses(1, 3), "nor is one of the same exclusive group, though it still closes")
 Fresh(nil, { 4 })
 Q.SetOffered(3, false)
 Check(Loses(4), "one its giver does not offer is not lost")
@@ -223,6 +238,18 @@ Q.SetHidden(3, true)
 Check(Loses(4), "nor one hidden from the map")
 Q.SetHidden(3, false)
 Check(Loses(4, 3), "until it is shown again")
+level = 30
+Check(Loses(4) and Q.LostTo(4, true)[1] == 3, "a grey one is lost only when grey ones are asked for")
+level = 10
+Q.SetReopened(3)
+Check(Q.State(3) == "open" and Loses(4), "one its giver offers all the same is not lost")
+Fresh()
+Check(Loses(4), "nor before the quest is taken")
+Check(Indexed() and Loses(9), "a quest that is not yours is not lost")
+Q.SetMine({ [19] = true })
+Check(not Indexed(), "a quest made yours has it worked out again")
+Fresh()
+Check(Loses(9, 19), "and is lost from then on")
 
 local real = setmetatable({ _G = { NaowhForever = { CompletoQuestData = {} } } }, { __index = _G })
 local data = assert(loadstring(Read("NaowhForever_DiscoveryData/Quests.lua")))
@@ -263,13 +290,44 @@ Check(D.Quests[1203] and D.Quests[8769] and D.Quests[81570] == nil and D.Quests[
     "Jarl Needs a Blade and A Ticking Present are the classic ones, not Season of Discovery's")
 
 ns.CompletoQuestData = D
-chunk = assert(loadstring(Read("NaowhForever_Discovery/QuestList/Quests.lua")))
-setfenv(chunk, Env(ns))
-chunk()
-Q = ns.Completo.Quests
+local function Shipped(asClass, atLevel)
+    class, level, account = asClass, atLevel, {}
+    local quests = assert(loadstring(Read("NaowhForever_Discovery/QuestList/Quests.lua")))
+    setfenv(quests, Env(ns))
+    quests()
+    Q = ns.Completo.Quests
+end
+Shipped(WARRIOR, 10)
 Fresh({ 76 }, { 11 })
 Check(Loses(11, 239), "Riverpaw Gnoll Bounty loses Westbrook Garrison Needs Help!")
+Fresh(nil, { 1639 })
+Check(#Q.LostTo(1639) > 1, "Bartleby the Drunk has a lead-in in each city")
+Fresh({ 1638 }, { 1639 })
+Check(Loses(1639), "with one of them done the other cities' are not lost")
+Fresh(nil, { 1638, 1639 })
+Check(Loses(1639), "nor with one in your log")
 Fresh({ 95998, 96627 }, { 97915 })
 Measure("every zone's count", 15, Q.Progress)
+
+Fresh({ 76 })
+Check(Loses(11, 239), "Westbrook Garrison Needs Help! is known to be lost before Riverpaw Gnoll Bounty is taken")
+Q.SetReopened(239)
+Check(Loses(11), "not once Marshal Dughan has offered it all the same")
+Fresh({ 76 }, { 11 })
+Check(Q.State(239) == "open" and Loses(11), "and it stays open with Riverpaw Gnoll Bounty in your log")
+Shipped(WARRIOR, 60)
+Fresh({ 76 }, { 11 })
+Check(Q.Trivial(239) and Loses(11) and Q.LostTo(11, true)[1] == 239, "grey at 60, it is lost only when grey ones are asked for")
+Shipped(WARRIOR, 30)
+Fresh({ 321 }, { 324 })
+Check(Q.State(526) == "closed" and Q.Expected(526, 324) == "open" and Loses(324),
+    "The Lost Ingots or Lightforge Ingots is a choice: one closes the other, neither is lost")
+Shipped(PALADIN, 60)
+Fresh(nil, { 7638 })
+Check(Q.State(7670) == "closed" and Q.Expected(7670, 7638) == "open" and Loses(7638),
+    "and so is Lord Grayson Shadowbreaker from Stormwind or Ironforge")
+Shipped(PALADIN, 13)
+Fresh({ 1781, 1786 }, { 1787 })
+Check(Q.Expected(1790, 1787) == "open" and Loses(1787), "a spare Symbol of Life is no breadcrumb")
 
 print(("test-completo-quest-gating: %d checks passed"):format(checks))

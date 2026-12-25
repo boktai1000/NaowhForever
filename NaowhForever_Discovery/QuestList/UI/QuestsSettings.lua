@@ -101,10 +101,6 @@ page:Card({
 page:Card({
     id = "breadcrumbWarn", name = "Breadcrumb Warnings", order = ORDER_BREADCRUMBS, switch = "breadcrumbWarn",
     help = "Asks to drop a quest you take that closes a breadcrumb you could still do.",
-    rows = {
-        { key = "breadcrumbDrop", label = "Drop Without Asking", toggle = true,
-          help = "Drops the quest by itself the first time you take it." },
-    },
 })
 
 table.insert(ns.Shared.MapPins, {

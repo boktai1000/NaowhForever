@@ -1,23 +1,29 @@
--- Breadcrumbs.lua: Breadcrumb Warnings: warns when a quest you take closes a breadcrumb you could still do, and can drop it.
+-- Breadcrumbs.lua: Breadcrumb Warnings: warns when a quest you take closes a breadcrumb you could still do, and offers to drop it.
 local ns = _G.NaowhForever
 
 local Completo = ns.Completo
 local S = Completo.Settings
 local Q = Completo.Quests
+local Items = ns.Shared.Items
 
-local NEXT_FRAME = 0
+local LOOK_DELAY = 0.5
 local TEXT_CLOSES = ns.L("%s closes %s, which you could still do.")
 local TEXT_ASK = ns.L("%s closes %s, which you could still do. Drop %s to do that first?")
-local TEXT_DROPPED = ns.L("Dropped %s: it closes %s, which you could still do. Take it again to keep it.")
+local TEXT_ITEMS = ns.L("Dropping it destroys %s.")
 local TEXT_DROP, TEXT_KEEP = ns.L("Drop Quest"), ns.L("Keep Quest")
-local TEXT_FROM, TEXT_LIST = "%s (%s)", ", "
+local TEXT_FROM, TEXT_LIST, TEXT_BOTH = "%s (%s)", ", ", "%s %s"
 
+local NONE = {}
 local events
 local dropped = {}
 local names, seen, place = {}, {}, {}
 
 local function On()
     return S.Get("enabled") and S.Get("breadcrumbWarn")
+end
+
+local function Lost(id)
+    return Q.LostTo(id, not C_Minimap.IsFilteredOut(Enum.MinimapTrackingFilter.TrivialQuests))
 end
 
 local function Named(id, title)
@@ -33,7 +39,7 @@ end
 local function LostNames(id)
     wipe(names)
     wipe(seen)
-    for _, other in ipairs(Q.LostTo(id)) do
+    for _, other in ipairs(Lost(id)) do
         local title = Q.Title(other)
         if not seen[title] then
             seen[title] = true
@@ -43,36 +49,65 @@ local function LostNames(id)
     if #names > 0 then return table.concat(names, TEXT_LIST) end
 end
 
-local function Drop(id)
-    if not (Q.InLog(id) and C_QuestLog.CanAbandonQuest(id)) then return false end
-    local previous = C_QuestLog.GetSelectedQuest()
+local function WithAbandon(id, act)
+    local selected, abandoning = C_QuestLog.GetSelectedQuest(), C_QuestLog.GetAbandonQuest()
     C_QuestLog.SetSelectedQuest(id)
     C_QuestLog.SetAbandonQuest()
-    C_QuestLog.AbandonQuest()
-    if previous and previous ~= id then C_QuestLog.SetSelectedQuest(previous) end
+    local answer = act()
+    if abandoning > 0 then
+        C_QuestLog.SetSelectedQuest(abandoning)
+        C_QuestLog.SetAbandonQuest()
+    end
+    C_QuestLog.SetSelectedQuest(selected)
+    return answer
+end
+
+local function ItemNames(id)
+    wipe(names)
+    for _, item in ipairs(WithAbandon(id, C_QuestLog.GetAbandonQuestItems) or NONE) do
+        if ns.ItemLocked and ns.ItemLocked(item) then return nil, true end
+        names[#names + 1] = Items.Name(item)
+    end
+    if #names > 0 then return table.concat(names, TEXT_LIST) end
+end
+
+local function Question(id)
+    if not (On() and Q.InLog(id) and C_QuestLog.CanAbandonQuest(id)) then return end
+    local lost = LostNames(id)
+    if not lost then return end
+    local title, items, locked = Q.Title(id), ItemNames(id)
+    if locked then return end
+    local text = TEXT_ASK:format(title, lost, title)
+    return items and TEXT_BOTH:format(text, TEXT_ITEMS:format(items)) or text
+end
+
+local function Drop(id)
+    WithAbandon(id, C_QuestLog.AbandonQuest)
     dropped[id] = true
-    return true
+end
+
+local function Ask(id)
+    local text = Question(id)
+    if not text then return end
+    ns.Confirm(text, function()
+        if Question(id) == text then Drop(id) else Ask(id) end
+    end, nil, TEXT_DROP, TEXT_KEEP)
 end
 
 local function Check(id)
     if not (On() and Q.InLog(id)) then return end
     local lost = LostNames(id)
     if not lost then return end
-    local title = Q.Title(id)
-    if S.Get("breadcrumbDrop") and not dropped[id] and not Q.Item(id) and Drop(id) then
-        ns.Print(TEXT_DROPPED:format(title, lost))
-        return
-    end
-    ns.Print(TEXT_CLOSES:format(title, lost))
-    ns.Confirm(TEXT_ASK:format(title, lost, title), function() Drop(id) end, nil, TEXT_DROP, TEXT_KEEP)
+    ns.Print(TEXT_CLOSES:format(Q.Title(id), lost))
+    Ask(id)
 end
 
 local function OnQuestAccepted(_, _, id)
-    C_Timer.After(NEXT_FRAME, function() Check(id) end)
+    C_Timer.After(LOOK_DELAY, function() Check(id) end)
 end
 
 function ns.DroppedForBreadcrumb(id)
-    return On() and dropped[id] == true and #Q.LostTo(id) > 0
+    return On() and dropped[id] == true and #Lost(id) > 0
 end
 
 local function Apply()
